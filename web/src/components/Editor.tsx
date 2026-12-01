@@ -12,7 +12,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { indentUnit } from '@codemirror/language';
 import { languages } from '../editorLanguages';
-import { livePreview, HighlightSyntax, notePath } from '../livePreview';
+import { livePreview, HighlightSyntax, notePath, refreshHtml } from '../livePreview';
 import { refreshTables } from '../liveTables';
 import { imageUpload } from '../imageUpload';
 import { autoPair } from '../autoPair';
@@ -210,6 +210,8 @@ export default function Editor({ filePath, content, onContentChange }: Props) {
   const showInlineTitle = useStore((s) => s.showInlineTitle);
   const autoPairBrackets = useStore((s) => s.autoPairBrackets);
   const autoPairMarkdown = useStore((s) => s.autoPairMarkdown);
+  const renderHtml = useStore((s) => s.renderHtml);
+  const tree = useStore((s) => s.tree);
   const rawMode = useStore((s) => s.rawMode);
   const aiOpen = useAiStore((s) => s.path === filePath);
   const tr = useT();
@@ -326,6 +328,10 @@ export default function Editor({ filePath, content, onContentChange }: Props) {
   useEffect(() => {
     viewRef.current?.dispatch({ effects: refreshTables.of(null) });
   }, [tableNumberColumns, tableSearchFilters]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: refreshHtml.of(null) });
+  }, [renderHtml, tree]);
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: autoPairCompartment.reconfigure(autoPair(autoPairBrackets, autoPairMarkdown)) });

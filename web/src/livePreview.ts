@@ -2,7 +2,7 @@
 // con formato y los marcadores (#, **, >, [](url)...) solo aparecen en la línea
 // donde está el cursor.
 import { syntaxTree, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
-import { type EditorState, type Range } from '@codemirror/state';
+import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { Tag, tags } from '@lezer/highlight';
 import type { MarkdownConfig } from '@lezer/markdown';
@@ -13,8 +13,14 @@ import { followWikilink, isResolved } from './wikilinks';
 import { fileName } from './paths';
 import { findImages, imageFigure, imageWithWidth } from './imageTools';
 import { openImageMenu } from './imageMenuEvent';
+import { useStore } from './store';
+import { createHtmlScanState, handleHtmlLinkClick, scanHtmlLine } from './htmlBlocks';
+import { renderHtmlSnippetFragment } from './markdownRenderer';
 
 export { notePath };
+
+// Se dispara desde Editor.tsx cuando cambia el ajuste de renderizar HTML o el árbol de archivos
+export const refreshHtml = StateEffect.define<null>();
 
 // ==resaltado== no forma parte de GFM: se define igual que el tachado de @lezer/markdown
 const highlightTag = Tag.define();
@@ -180,6 +186,178 @@ class ImageWidget extends WidgetType {
   }
 }
 
+function attachHtmlWidgetHandlers(el: HTMLElement, view: EditorView, path: string) {
+  const onLink = (e: MouseEvent) => {
+    const wiki = (e.target as HTMLElement | null)?.closest<HTMLElement>('a.wikilink');
+    if (wiki) {
+      e.preventDefault();
+      void followWikilink(wiki.dataset.href ?? '', path, e.ctrlKey || e.metaKey || e.button === 1);
+      return;
+    }
+    const tag = (e.target as HTMLElement | null)?.closest<HTMLElement>('a.tag');
+    if (tag) {
+      e.preventDefault();
+      useStore.getState().searchTag(tag.dataset.tag ?? '');
+      return;
+    }
+    handleHtmlLinkClick(e, path, view.dom.closest<HTMLElement>('.editor-cm'));
+  };
+  el.addEventListener('click', onLink);
+  el.addEventListener('auxclick', (e) => {
+    if (e.button === 1) onLink(e);
+  });
+}
+
+class HtmlWidget extends WidgetType {
+  constructor(
+    readonly source: string,
+    readonly path: string,
+    readonly inline: boolean,
+  ) {
+    super();
+  }
+  eq(other: HtmlWidget) {
+    return other.source === this.source && other.path === this.path && other.inline === this.inline;
+  }
+  toDOM(view: EditorView) {
+    const el = document.createElement(this.inline ? 'span' : 'div');
+    el.className = this.inline ? 'cm-lp-html-inline' : 'cm-lp-html';
+    el.appendChild(renderHtmlSnippetFragment(this.source, this.path, this.inline));
+    attachHtmlWidgetHandlers(el, view, this.path);
+    return el;
+  }
+  ignoreEvent(e: Event) {
+    // Permite hacer clic en los enlaces <a> (y sus <img> hijas) sin mover el cursor ni desmontar el widget;
+    // el resto del bloque sí mueve el cursor para mostrar el HTML en texto plano y poder editarlo
+    return !!(e.target as HTMLElement | null)?.closest('a[href]');
+  }
+}
+
+const PURE_HTML_COMMENT = /^\s*<!--[\s\S]*-->\s*$/;
+
+// Recoge los rangos [from, to] de bloques HTML (y pares contenedor + Markdown, como <div>...</div> o
+// <table>...</table>) sin romper HTML sin líneas en blanco internas ni mezclas con Markdown
+function buildHtmlBlocks(state: EditorState): DecorationSet {
+  if (!useStore.getState().renderHtml) return Decoration.none;
+  const { doc } = state;
+  const sel = state.selection.ranges;
+  const currentNote = state.facet(notePath)();
+  const decos: Range<Decoration>[] = [];
+
+  const pushRange = (from: number, to: number) => {
+    if (to <= from) return;
+    if (sel.some((r) => r.from <= to && r.to >= from)) return;
+    const source = doc.sliceString(from, to);
+    if (PURE_HTML_COMMENT.test(source)) return;
+    const widget = new HtmlWidget(source, currentNote, false);
+    decos.push(Decoration.replace({ widget, block: true }).range(from, to));
+  };
+
+  const cursor = syntaxTree(state).topNode.cursor();
+  if (!cursor.firstChild()) return Decoration.none;
+
+  do {
+    if (cursor.name !== 'HTMLBlock') continue;
+    const nodeStartLine = doc.lineAt(cursor.from).number;
+    let nodeEndLine = doc.lineAt(Math.max(cursor.from, cursor.to - 1)).number;
+
+    let n = nodeStartLine;
+    while (n <= nodeEndLine) {
+      const lineObj = doc.line(n);
+      const trimmed = lineObj.text.trim();
+      if (!trimmed) {
+        n++;
+        continue;
+      }
+      if (trimmed.startsWith('<!--')) {
+        while (n <= nodeEndLine && !doc.line(n).text.includes('-->')) n++;
+        n++;
+        continue;
+      }
+      if (!trimmed.startsWith('<')) {
+        // Markdown que siguió a </tag> sin línea en blanco y que Lezer absorbió en HTMLBlock
+        break;
+      }
+      if (/^<\//.test(trimmed)) {
+        // Etiqueta de cierre huérfana
+        n++;
+        continue;
+      }
+
+      const scan = createHtmlScanState();
+      const segStartLine = n;
+      let segEndLine = n;
+      while (n <= nodeEndLine) {
+        const cur = doc.line(n);
+        scanHtmlLine(scan, cur.text);
+        segEndLine = n;
+        n++;
+        if (!scan.inComment && !scan.inTag && scan.sawOpen && scan.depth <= 0) break;
+      }
+
+      if (!scan.inComment && !scan.inTag && scan.depth > 0) {
+        // Contenedor abierto (<div ...>, <table>...): busca el HTMLBlock de cierre tras Markdown intermedio
+        const look = cursor.node.cursor();
+        let closedAt: number | null = null;
+        let closedLine = 0;
+        let closedEndLine = 0;
+        let closedNode = cursor.node;
+        while (look.nextSibling()) {
+          if (look.name !== 'HTMLBlock') continue;
+          const lStart = doc.lineAt(look.from).number;
+          const lEnd = doc.lineAt(Math.max(look.from, look.to - 1)).number;
+          for (let ln = lStart; ln <= lEnd; ln++) {
+            scanHtmlLine(scan, doc.line(ln).text);
+            if (!scan.inComment && !scan.inTag && scan.depth <= 0) {
+              closedAt = doc.line(ln).to;
+              closedLine = ln;
+              closedEndLine = lEnd;
+              closedNode = look.node;
+              break;
+            }
+          }
+          if (closedAt !== null) break;
+        }
+        if (closedAt !== null) {
+          pushRange(doc.line(segStartLine).from, closedAt);
+          // Avanza el cursor principal hasta el nodo de cierre y sigue si quedan más bloques HTML en él
+          while (cursor.node.from < closedNode.from && cursor.nextSibling()) {
+            // avanzar
+          }
+          n = closedLine + 1;
+          nodeEndLine = closedEndLine;
+          continue;
+        }
+        // Contenedor sin cierre (p. ej. aún escribiéndose): solo sustituir si ya tiene contenido visual
+        const partial = doc.sliceString(doc.line(segStartLine).from, doc.line(segEndLine).to);
+        if (/<img\b/i.test(partial)) {
+          pushRange(doc.line(segStartLine).from, doc.line(segEndLine).to);
+        }
+      } else {
+        pushRange(doc.line(segStartLine).from, doc.line(segEndLine).to);
+      }
+    }
+  } while (cursor.nextSibling());
+
+  return Decoration.set(decos, true);
+}
+
+const liveHtmlBlocks = StateField.define<DecorationSet>({
+  create: buildHtmlBlocks,
+  update(decos, tr) {
+    if (
+      tr.docChanged ||
+      tr.selection ||
+      tr.effects.some((e) => e.is(refreshHtml)) ||
+      syntaxTree(tr.startState) !== syntaxTree(tr.state)
+    ) {
+      return buildHtmlBlocks(tr.state);
+    }
+    return decos;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
 // Imagen del documento que pinta un widget: empieza en su posición o, en la línea del cursor
 // (`after`: la imagen se pinta detrás de su Markdown), acaba en ella
 function imageAt(view: EditorView, dom: HTMLElement, after: boolean) {
@@ -251,6 +429,18 @@ function build(view: EditorView, images: Range<Decoration>[] = []): DecorationSe
     }
   };
 
+  const renderHtml = useStore.getState().renderHtml;
+  const htmlBlockDecos = renderHtml ? state.field(liveHtmlBlocks, false) : undefined;
+  const insideHtmlBlock = (from: number, to: number) => {
+    if (!htmlBlockDecos) return false;
+    let hit = false;
+    htmlBlockDecos.between(from, to, () => {
+      hit = true;
+    });
+    return hit;
+  };
+  const inlineHtmlTags: { from: number; to: number; lineNum: number }[] = [];
+
   for (const { from, to } of view.visibleRanges) {
     syntaxTree(state).iterate({
       from,
@@ -267,7 +457,8 @@ function build(view: EditorView, images: Range<Decoration>[] = []): DecorationSe
             return;
           case 'FencedCode':
           case 'CodeBlock':
-            // El aspecto del bloque lo pone codeBlocks; su contenido se deja tal cual
+          case 'Table':
+            // El aspecto del bloque lo pone codeBlocks / liveTables; su contenido se deja tal cual
             return false;
           case 'Image': {
             // ![alt](url "título")
@@ -319,9 +510,57 @@ function build(view: EditorView, images: Range<Decoration>[] = []): DecorationSe
             add(hide, marks[1].from, node.to);
             return false;
           }
+          case 'HTMLTag': {
+            if (renderHtml && !insideHtmlBlock(node.from, node.to)) {
+              inlineHtmlTags.push({
+                from: node.from,
+                to: node.to,
+                lineNum: doc.lineAt(node.from).number,
+              });
+            }
+            break;
+          }
         }
       },
     });
+
+    // Etiquetas HTML en línea (p. ej. <a id="top"></a>, <a href="..."><img ...></a>, <kbd>Ctrl</kbd>)
+    if (renderHtml && inlineHtmlTags.length) {
+      let i = 0;
+      while (i < inlineHtmlTags.length) {
+        const startTag = inlineHtmlTags[i];
+        const scan = createHtmlScanState();
+        scanHtmlLine(scan, doc.sliceString(startTag.from, startTag.to));
+        if (scan.inComment || scan.inTag || (!scan.sawOpen && scan.depth <= 0)) {
+          i++;
+          continue;
+        }
+        if (scan.sawOpen && scan.depth <= 0) {
+          const source = doc.sliceString(startTag.from, startTag.to);
+          add(Decoration.replace({ widget: new HtmlWidget(source, currentNote, true) }), startTag.from, startTag.to);
+          i++;
+          continue;
+        }
+        // Busca el cierre correspondiente en la misma línea
+        let endIdx = -1;
+        for (let j = i + 1; j < inlineHtmlTags.length && inlineHtmlTags[j].lineNum === startTag.lineNum; j++) {
+          scanHtmlLine(scan, doc.sliceString(inlineHtmlTags[j].from, inlineHtmlTags[j].to));
+          if (!scan.inComment && !scan.inTag && scan.depth <= 0) {
+            endIdx = j;
+            break;
+          }
+        }
+        if (endIdx >= 0) {
+          const endPos = inlineHtmlTags[endIdx].to;
+          const source = doc.sliceString(startTag.from, endPos);
+          add(Decoration.replace({ widget: new HtmlWidget(source, currentNote, true) }), startTag.from, endPos);
+          i = endIdx + 1;
+        } else {
+          i++;
+        }
+      }
+      inlineHtmlTags.length = 0;
+    }
 
     // [[enlaces internos]]
     const text = doc.sliceString(from, to);
@@ -360,7 +599,13 @@ const livePreviewPlugin = ViewPlugin.fromClass(
       this.decorations = this.build(view);
     }
     update(u: ViewUpdate) {
-      if (u.docChanged || u.viewportChanged || u.selectionSet || syntaxTree(u.startState) !== syntaxTree(u.state)) {
+      if (
+        u.docChanged ||
+        u.viewportChanged ||
+        u.selectionSet ||
+        u.transactions.some((tr) => tr.effects.some((e) => e.is(refreshHtml))) ||
+        syntaxTree(u.startState) !== syntaxTree(u.state)
+      ) {
         this.decorations = this.build(u.view);
       }
     }
@@ -464,6 +709,7 @@ const wikilinkClicks = EditorView.domEventHandlers({
 export const livePreview = [
   syntaxHighlighting(markdownHighlight),
   codeBlocks,
+  liveHtmlBlocks,
   livePreviewPlugin,
   liveTables,
   wikilinkClicks,

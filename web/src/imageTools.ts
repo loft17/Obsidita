@@ -202,6 +202,8 @@ export function imageFigure(o: FigureOptions) {
 export function enhanceReadingImages(root: HTMLElement) {
   root.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
     if (img.parentElement?.classList.contains('cm-lp-figure')) return;
+    if (img.closest('a')) return;
+    if (img.complete && img.naturalWidth === 0) return;
     const figure = document.createElement('span');
     figure.className = 'cm-lp-figure';
     const tools = document.createElement('span');
@@ -209,5 +211,12 @@ export function enhanceReadingImages(root: HTMLElement) {
     tools.append(imageBtn('is-zoom', ICON_ZOOM, t('image.zoom'), () => openImageZoom(img.src, img.alt)));
     img.replaceWith(figure);
     figure.append(img, tools);
+    img.addEventListener(
+      'error',
+      () => {
+        if (figure.isConnected) figure.replaceWith(img);
+      },
+      { once: true },
+    );
   });
 }

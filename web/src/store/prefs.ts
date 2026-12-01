@@ -83,6 +83,9 @@ export interface PrefsSlice {
   setRibbonHidden: (ids: string[]) => void;
   pdfViewer: boolean;
   setPdfViewer: (enabled: boolean) => void;
+  // Renderizar bloques HTML embebidos en el visor y en la vista previa en vivo (sanitizado)
+  renderHtml: boolean;
+  setRenderHtml: (enabled: boolean) => void;
   // Al entrar, volver a abrir las pestañas que estaban abiertas (ver session.ts)
   restoreTabs: boolean;
   setRestoreTabs: (enabled: boolean) => void;
@@ -143,6 +146,7 @@ const KEYS = {
   ribbonHidden: synced('ribbonHidden'),
   // Abrir los PDF con el visor nativo del navegador en vez de ofrecer descargarlos
   pdfViewer: synced('pdfViewer'),
+  renderHtml: synced('renderHtml'),
   restoreTabs: synced('restoreTabs'),
   imageFormat: synced('imageFormat'),
   imageQuality: synced('imageQuality'),
@@ -273,6 +277,7 @@ const readPrefs = () => ({
   ribbonOrder: readList(KEYS.ribbonOrder),
   ribbonHidden: readList(KEYS.ribbonHidden),
   pdfViewer: readBool(KEYS.pdfViewer, false),
+  renderHtml: readBool(KEYS.renderHtml, false),
   restoreTabs: readBool(KEYS.restoreTabs, false),
   imageFormat: readImageFormat(),
   imageQuality: readNumber(KEYS.imageQuality, DEFAULT_IMAGE_QUALITY, clampQuality),
@@ -461,6 +466,7 @@ export const createPrefsSlice: StateCreator<AppStore, [], [], PrefsSlice> = (set
       set({ ribbonHidden: ids });
     },
     setPdfViewer: boolPref('pdfViewer', KEYS.pdfViewer),
+    setRenderHtml: boolPref('renderHtml', KEYS.renderHtml),
     setRestoreTabs: boolPref('restoreTabs', KEYS.restoreTabs),
     setImageFormat: (format) => {
       save(KEYS.imageFormat, format === 'original' ? null : format);

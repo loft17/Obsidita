@@ -706,6 +706,8 @@ function EditorSection() {
   const setReadableLineLength = useStore((s) => s.setReadableLineLength);
   const pdfViewer = useStore((s) => s.pdfViewer);
   const setPdfViewer = useStore((s) => s.setPdfViewer);
+  const renderHtml = useStore((s) => s.renderHtml);
+  const setRenderHtml = useStore((s) => s.setRenderHtml);
   const autoPairBrackets = useStore((s) => s.autoPairBrackets);
   const setAutoPairBrackets = useStore((s) => s.setAutoPairBrackets);
   const autoPairMarkdown = useStore((s) => s.autoPairMarkdown);
@@ -869,6 +871,16 @@ function EditorSection() {
           </div>
           <label className="setting-toggle">
             <input type="checkbox" checked={pdfViewer} onChange={(e) => setPdfViewer(e.target.checked)} />
+            <span />
+          </label>
+        </div>
+        <div className="setting-item">
+          <div className="setting-info">
+            <div className="setting-name">{t('settings.renderHtml')}</div>
+            <div className="setting-desc">{t('settings.renderHtml.desc')}</div>
+          </div>
+          <label className="setting-toggle">
+            <input type="checkbox" checked={renderHtml} onChange={(e) => setRenderHtml(e.target.checked)} />
             <span />
           </label>
         </div>

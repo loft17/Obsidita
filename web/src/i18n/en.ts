@@ -525,6 +525,9 @@ export const en: Messages = {
   'settings.pdfViewer': 'PDF viewer',
   'settings.pdfViewer.desc':
     "Open PDF files with the browser's built-in viewer instead of offering to download them.",
+  'settings.renderHtml': 'Render HTML in notes',
+  'settings.renderHtml.desc':
+    'Renders safe embedded HTML blocks and tags (such as <p align="center">, <a> or <img>) in reading view and live preview. Plain text source mode and editing the block still show the raw code.',
   'settings.remoteImages': "External images",
   'settings.remoteImages.desc':
     "Show images linked from other websites (![](https://...)). Loading them lets those servers see your IP. Applies to all devices.",

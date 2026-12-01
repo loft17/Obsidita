@@ -528,6 +528,9 @@ export const ca: Messages = {
   'settings.pdfViewer': 'Visor de PDF',
   'settings.pdfViewer.desc':
     "Obre els fitxers PDF amb el visor integrat del navegador en lloc d'oferir descarregar-los.",
+  'settings.renderHtml': 'Renderitzar HTML a les notes',
+  'settings.renderHtml.desc':
+    'Mostra blocs i etiquetes HTML segures (com <p align="center">, <a> o <img>) a la vista de lectura i la vista prèvia en viu. En mode text sense format o en editar el bloc es continua veient el codi.',
   'settings.remoteImages': "Imatges externes",
   'settings.remoteImages.desc':
     "Mostra les imatges enllaçades des d'altres webs (![](https://...)). En carregar-les, aquests servidors veuen la teva IP. Afecta tots els dispositius.",

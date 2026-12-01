@@ -526,6 +526,9 @@ export const es = {
   'settings.pdfViewer': 'Visor de PDF',
   'settings.pdfViewer.desc':
     'Abre los archivos PDF con el visor integrado del navegador en vez de ofrecer descargarlos.',
+  'settings.renderHtml': 'Renderizar HTML en las notas',
+  'settings.renderHtml.desc':
+    'Muestra bloques y etiquetas HTML seguras (como <p align="center">, <a> o <img>) en la vista de lectura y la vista previa en vivo. En modo texto sin formato o al editar el bloque se sigue viendo el código.',
   'settings.remoteImages': "Imágenes externas",
   'settings.remoteImages.desc':
     "Muestra las imágenes enlazadas desde otras webs (![](https://...)). Al cargarlas, esos servidores ven tu IP. Afecta a todos los dispositivos.",

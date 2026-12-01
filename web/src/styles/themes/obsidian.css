@@ -1733,6 +1733,128 @@ button.note-info-item {
   opacity: 0.6;
 }
 
+/* Bloques y etiquetas HTML embebidas en vista previa en vivo */
+.cm-lp-html {
+  display: block;
+  white-space: normal;
+  margin: 4px 0;
+}
+
+.cm-lp-html-inline {
+  white-space: normal;
+}
+
+.cm-lp-html > :first-child {
+  margin-top: 0;
+}
+
+.cm-lp-html > :last-child {
+  margin-bottom: 0;
+}
+
+.cm-lp-html p {
+  margin: 0 0 12px;
+}
+
+.cm-lp-html h1,
+.cm-lp-html h2,
+.cm-lp-html h3,
+.cm-lp-html h4,
+.cm-lp-html h5,
+.cm-lp-html h6 {
+  margin: 16px 0 8px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.cm-lp-html a,
+.cm-lp-html-inline a {
+  color: var(--interactive-accent);
+  cursor: pointer;
+}
+
+.cm-lp-html img,
+.cm-lp-html-inline img,
+.cm-lp-figure img,
+.reading-view-content img {
+  line-height: normal;
+}
+
+.cm-lp-html img,
+.cm-lp-html-inline img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.cm-lp-html ul,
+.cm-lp-html ol {
+  padding-left: 24px;
+  margin: 0 0 12px;
+}
+
+.cm-lp-html li {
+  margin: 2px 0;
+}
+
+.cm-lp-html blockquote {
+  border-left: 3px solid var(--interactive-accent);
+  padding-left: 12px;
+  margin: 0 0 12px;
+  color: var(--text-faint);
+}
+
+.cm-lp-html code {
+  background-color: var(--background-secondary);
+  padding: 2px 5px;
+  border-radius: 3px;
+  font-family: var(--font-monospace);
+  font-size: 0.9em;
+}
+
+.cm-lp-html pre {
+  white-space: pre;
+  overflow-x: auto;
+  background-color: var(--background-secondary);
+  padding: 12px;
+  border-radius: 6px;
+  margin: 0 0 12px;
+}
+
+.cm-lp-html pre code {
+  background: none;
+  padding: 0;
+}
+
+.cm-lp-html hr {
+  border: none;
+  border-top: 1px solid var(--background-modifier-border);
+  margin: 16px 0;
+}
+
+.cm-lp-html table {
+  width: 100%;
+  max-width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+}
+
+.cm-lp-html th,
+.cm-lp-html td {
+  border: 1px solid var(--background-modifier-border);
+  padding: 4px 10px;
+}
+
+.cm-lp-html kbd,
+.reading-view kbd {
+  font-family: var(--font-monospace);
+  font-size: 0.85em;
+  padding: 1px 5px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background-color: var(--background-secondary);
+}
+
 /* Visor de imágenes */
 .image-viewer {
   flex: 1;
