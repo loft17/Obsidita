@@ -16,12 +16,15 @@ export const useStore = create<AppStore>()((...a) => ({
   ...createBookmarksSlice(...a),
 }));
 
-export type { Theme, FontKind, Fonts, ImageFormat } from './prefs';
+export type { Theme, FontKind, Fonts, ImageFormat, ListTextTone } from './prefs';
 export {
   DEFAULT_FONT_SIZE,
   MIN_FONT_SIZE,
   MAX_FONT_SIZE,
   DEFAULT_IMAGE_QUALITY,
+  DEFAULT_LIST_TEXT_AMOUNT,
+  MIN_LIST_TEXT_AMOUNT,
+  MAX_LIST_TEXT_AMOUNT,
   DEFAULT_UPDATE_DATE_PROPERTY,
   DEFAULT_LINE_WIDTH,
   MIN_LINE_WIDTH,

@@ -4,8 +4,12 @@ import {
   type FontKind,
   type Theme,
   type ImageFormat,
+  type ListTextTone,
   DEFAULT_FONT_SIZE,
   DEFAULT_IMAGE_QUALITY,
+  DEFAULT_LIST_TEXT_AMOUNT,
+  MIN_LIST_TEXT_AMOUNT,
+  MAX_LIST_TEXT_AMOUNT,
   DEFAULT_SITE_TITLE,
   MIN_FONT_SIZE,
   MAX_FONT_SIZE,
@@ -708,6 +712,12 @@ function EditorSection() {
   const setAutoPairMarkdown = useStore((s) => s.setAutoPairMarkdown);
   const updateDateOnSave = useStore((s) => s.updateDateOnSave);
   const setUpdateDateOnSave = useStore((s) => s.setUpdateDateOnSave);
+  const listTextTone = useStore((s) => s.listTextTone);
+  const setListTextTone = useStore((s) => s.setListTextTone);
+  const listTextAmount = useStore((s) => s.listTextAmount);
+  const setListTextAmount = useStore((s) => s.setListTextAmount);
+  const listAmountPercent =
+    ((listTextAmount - MIN_LIST_TEXT_AMOUNT) / (MAX_LIST_TEXT_AMOUNT - MIN_LIST_TEXT_AMOUNT)) * 100;
   const t = useT();
   return (
     <>
@@ -812,6 +822,46 @@ function EditorSection() {
             <span />
           </label>
         </div>
+        <div className="setting-item">
+          <div className="setting-info">
+            <div className="setting-name">{t('settings.listTextTone')}</div>
+            <div className="setting-desc">{t('settings.listTextTone.desc')}</div>
+          </div>
+          <select value={listTextTone} onChange={(e) => setListTextTone(e.target.value as ListTextTone)}>
+            <option value="normal">{t('settings.listTextTone.normal')}</option>
+            <option value="lighten">{t('settings.listTextTone.lighten')}</option>
+            <option value="darken">{t('settings.listTextTone.darken')}</option>
+          </select>
+        </div>
+        {listTextTone !== 'normal' && (
+          <div className="setting-item">
+            <div className="setting-info">
+              <div className="setting-name">{t('settings.listTextAmount')}</div>
+              <div className="setting-desc">{t('settings.listTextAmount.desc')}</div>
+            </div>
+            <div className="setting-slider">
+              <span className="setting-list-preview">• {t('settings.listTextAmount.preview')}</span>
+              <button
+                className="icon-btn"
+                title={t('settings.resetDefault')}
+                disabled={listTextAmount === DEFAULT_LIST_TEXT_AMOUNT}
+                onClick={() => setListTextAmount(DEFAULT_LIST_TEXT_AMOUNT)}
+              >
+                <IconReset size={16} />
+              </button>
+              <span className="setting-slider-value">{listTextAmount}%</span>
+              <input
+                type="range"
+                min={MIN_LIST_TEXT_AMOUNT}
+                max={MAX_LIST_TEXT_AMOUNT}
+                step={5}
+                value={listTextAmount}
+                style={{ '--slider-fill': `${listAmountPercent}%` } as CSSProperties}
+                onChange={(e) => setListTextAmount(Number(e.target.value))}
+              />
+            </div>
+          </div>
+        )}
         <div className="setting-item">
           <div className="setting-info">
             <div className="setting-name">{t('settings.pdfViewer')}</div>

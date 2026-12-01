@@ -27,6 +27,14 @@ export type ImageFormat = 'original' | 'webp' | 'jpg';
 export const DEFAULT_IMAGE_QUALITY = 80;
 const clampQuality = (q: number) => Math.min(100, Math.max(10, Math.round(q)));
 
+// Tono del texto de las listas: mismo color que el resto del texto, o aclarado/oscurecido un %
+export type ListTextTone = 'normal' | 'lighten' | 'darken';
+export const DEFAULT_LIST_TEXT_AMOUNT = 40;
+export const MIN_LIST_TEXT_AMOUNT = 10;
+export const MAX_LIST_TEXT_AMOUNT = 90;
+const clampListAmount = (a: number) =>
+  Math.min(MAX_LIST_TEXT_AMOUNT, Math.max(MIN_LIST_TEXT_AMOUNT, Math.round(a / 5) * 5));
+
 export type FontKind = 'interface' | 'text' | 'monospace';
 export type Fonts = Record<FontKind, string>;
 
@@ -56,6 +64,10 @@ export interface PrefsSlice {
   setAutoPairBrackets: (enabled: boolean) => void;
   autoPairMarkdown: boolean;
   setAutoPairMarkdown: (enabled: boolean) => void;
+  listTextTone: ListTextTone;
+  setListTextTone: (tone: ListTextTone) => void;
+  listTextAmount: number;
+  setListTextAmount: (amount: number) => void;
   readableLineLength: boolean;
   setReadableLineLength: (enabled: boolean) => void;
   lineWidth: number;
@@ -121,6 +133,8 @@ const KEYS = {
   lineNumbers: synced('showLineNumbers'),
   autoPairBrackets: synced('autoPairBrackets'),
   autoPairMarkdown: synced('autoPairMarkdown'),
+  listTextTone: synced('listTextTone'),
+  listTextAmount: synced('listTextAmount'),
   readableLine: synced('readableLineLength'),
   lineWidth: synced('lineWidth'),
   tabHeader: synced('showTabHeader'),
@@ -199,6 +213,22 @@ const readImageFormat = (): ImageFormat => {
   return value === 'webp' || value === 'jpg' ? value : 'original';
 };
 
+const readListTextTone = (): ListTextTone => {
+  const value = readString(KEYS.listTextTone);
+  return value === 'lighten' || value === 'darken' ? value : 'normal';
+};
+
+// Aplica el color del texto en listas mediante --list-text-color (si es 'normal', se usa --text-normal)
+const applyListTextColor = (tone: ListTextTone, amount: number) => {
+  const style = document.documentElement.style;
+  if (tone === 'normal') {
+    style.removeProperty('--list-text-color');
+    return;
+  }
+  const target = tone === 'lighten' ? '#ffffff' : '#000000';
+  style.setProperty('--list-text-color', `color-mix(in srgb, ${target} ${clampListAmount(amount)}%, var(--text-normal))`);
+};
+
 // Lista de ids separados por comas (vacía = predeterminado)
 const readList = (key: string) =>
   readString(key)
@@ -234,6 +264,8 @@ const readPrefs = () => ({
   showLineNumbers: readBool(KEYS.lineNumbers, false),
   autoPairBrackets: readBool(KEYS.autoPairBrackets, true),
   autoPairMarkdown: readBool(KEYS.autoPairMarkdown, true),
+  listTextTone: readListTextTone(),
+  listTextAmount: readNumber(KEYS.listTextAmount, DEFAULT_LIST_TEXT_AMOUNT, clampListAmount),
   readableLineLength: readBool(KEYS.readableLine, true),
   lineWidth: readNumber(KEYS.lineWidth, DEFAULT_LINE_WIDTH, clampLineWidth),
   showTabHeader: readBool(KEYS.tabHeader, true),
@@ -277,6 +309,8 @@ const applyPrefs = ({
   themeStyle,
   fontSize,
   fonts,
+  listTextTone,
+  listTextAmount,
   readableLineLength,
   lineWidth,
   tableTitleRow,
@@ -289,6 +323,7 @@ const applyPrefs = ({
   applyTheme(theme);
   applyStyle(themeStyle);
   applyFontSize(fontSize);
+  applyListTextColor(listTextTone, listTextAmount);
   (Object.keys(fonts) as FontKind[]).forEach((kind) => {
     applyFont(kind, fonts[kind]);
     // La fuente guardada también se carga bajo demanda
@@ -393,6 +428,17 @@ export const createPrefsSlice: StateCreator<AppStore, [], [], PrefsSlice> = (set
     setShowLineNumbers: boolPref('showLineNumbers', KEYS.lineNumbers),
     setAutoPairBrackets: boolPref('autoPairBrackets', KEYS.autoPairBrackets),
     setAutoPairMarkdown: boolPref('autoPairMarkdown', KEYS.autoPairMarkdown),
+    setListTextTone: (tone) => {
+      save(KEYS.listTextTone, tone === 'normal' ? null : tone);
+      applyListTextColor(tone, get().listTextAmount);
+      set({ listTextTone: tone });
+    },
+    setListTextAmount: (amount) => {
+      const value = clampListAmount(amount);
+      save(KEYS.listTextAmount, value);
+      applyListTextColor(get().listTextTone, value);
+      set({ listTextAmount: value });
+    },
     setReadableLineLength: (enabled) => {
       save(KEYS.readableLine, enabled);
       applyReadableLineLength(enabled, get().lineWidth);

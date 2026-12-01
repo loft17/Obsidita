@@ -40,6 +40,8 @@ export const HighlightSyntax: MarkdownConfig = {
 };
 
 const markdownHighlight = HighlightStyle.define([
+  // Va primero para no pisar enlaces, marcadores ni código dentro de una lista
+  { tag: tags.list, color: 'var(--list-text-color, var(--text-normal))' },
   { tag: tags.heading, fontWeight: '700', color: 'var(--text-normal)' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
@@ -49,7 +51,6 @@ const markdownHighlight = HighlightStyle.define([
   { tag: tags.monospace, fontFamily: 'var(--font-monospace)', fontSize: '0.92em' },
   { tag: tags.quote, color: 'var(--text-muted)' },
   { tag: [tags.processingInstruction, tags.contentSeparator, tags.labelName], color: 'var(--text-faint)' },
-  { tag: tags.list, color: 'var(--text-faint)' },
   // Código dentro de los bloques ```lang (mismos colores que la vista de lectura)
   { tag: [tags.comment, tags.docComment], color: 'var(--text-faint)', fontStyle: 'italic' },
   { tag: [tags.keyword, tags.bool, tags.null, tags.atom, tags.self], color: 'var(--text-accent)' },
@@ -78,7 +79,7 @@ class BulletWidget extends WidgetType {
   toDOM() {
     const span = document.createElement('span');
     span.className = 'cm-lp-bullet';
-    span.textContent = '•';
+    span.setAttribute('aria-hidden', 'true');
     return span;
   }
 }
