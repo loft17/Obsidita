@@ -40,7 +40,7 @@ export const loadServerFonts = async () => {
   } catch {
     return;
   }
-  let style = document.getElementById(STYLE_ID);
+  let style = document.head.querySelector(`style#${STYLE_ID}`) as HTMLStyleElement | null;
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;

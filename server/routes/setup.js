@@ -9,7 +9,7 @@ import { writeFileAtomic, backupData } from '../dataFiles.js';
 import { createLogger } from '../logger.js';
 const log = createLogger('Setup');
 
-export default (dataDir, sessions) => {
+export default (dataDir, sessions, limiter) => {
   const router = Router();
   const configPath = join(dataDir, 'config.json');
 
@@ -58,29 +58,36 @@ export default (dataDir, sessions) => {
       return res.status(400).json({ error: 'Already configured' });
     }
 
-    if (!validSetupToken(req.body?.setupToken)) {
-      return res.status(403).json({ error: 'Token de configuración incorrecto (míralo en la consola del servidor)' });
-    }
-
-    const { password, port } = req.body;
-    if (!req.body.vaultPath || !password) {
-      return res.status(400).json({ error: 'Missing fields: vaultPath and password required' });
-    }
-    if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-      return res.status(400).json({ error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres` });
-    }
-    const portNumber = port === undefined || port === null || port === '' ? 3000 : Number(port);
-    if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
-      return res.status(400).json({ error: 'Puerto no válido' });
-    }
-    let vaultPath;
-    try {
-      vaultPath = checkVaultPath(req.body.vaultPath, dataDir);
-    } catch (err) {
-      return res.status(400).json({ error: publicError(err) });
+    const attempt = limiter?.begin(req.ip);
+    if (attempt?.wait) {
+      res.set('Retry-After', String(attempt.wait));
+      return res.status(429).json({ error: `Demasiados intentos. Prueba de nuevo en ${Math.ceil(attempt.wait / 60)} min` });
     }
 
     try {
+      if (!validSetupToken(req.body?.setupToken)) {
+        attempt?.fail();
+        return res.status(403).json({ error: 'Token de configuración incorrecto (míralo en la consola del servidor)' });
+      }
+
+      const { password, port } = req.body;
+      if (!req.body.vaultPath || !password) {
+        return res.status(400).json({ error: 'Missing fields: vaultPath and password required' });
+      }
+      if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+        return res.status(400).json({ error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres` });
+      }
+      const portNumber = port === undefined || port === null || port === '' ? 3000 : Number(port);
+      if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
+        return res.status(400).json({ error: 'Puerto no válido' });
+      }
+      let vaultPath;
+      try {
+        vaultPath = checkVaultPath(req.body.vaultPath, dataDir);
+      } catch (err) {
+        return res.status(400).json({ error: publicError(err) });
+      }
+
       log.debug(`Creating vault directory: ${vaultPath}`);
       // Create vault dir if it doesn't exist
       mkdirSync(vaultPath, { recursive: true });
@@ -107,6 +114,7 @@ export default (dataDir, sessions) => {
       log.debug(`Writing config to: ${configPath}`);
       writeFileAtomic(configPath, JSON.stringify(config, null, 2));
       setupToken = null;
+      attempt?.succeed();
       // Las sesiones de una configuración anterior no valen para la nueva
       sessions.destroyAll();
       // Ni su sincronización (repositorio y token de GitHub): se configura de nuevo con sesión
@@ -117,6 +125,8 @@ export default (dataDir, sessions) => {
     } catch (err) {
       log.error('Error:', err);
       res.status(500).json({ error: publicError(err, 'Error al configurar') });
+    } finally {
+      attempt?.release();
     }
   });
 

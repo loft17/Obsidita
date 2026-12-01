@@ -15,6 +15,7 @@ const ERROR_KEYS: Record<string, MessageKey> = {
   tooLong: 'ai.error.tooLong',
   instructionTooLong: 'ai.error.instructionTooLong',
   rateLimited: 'ai.error.rateLimited',
+  forbiddenUrl: 'ai.error.forbiddenUrl',
 };
 
 export function aiErrorMessage(err: unknown, maxChars = 0) {

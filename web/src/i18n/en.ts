@@ -596,7 +596,10 @@ export const en: Messages = {
   'settings.download.trash.desc': 'Adds deleted items from the .trash folder to the ZIP.',
   'settings.download.data': 'Include web configuration',
   'settings.download.data.desc':
-    'Adds the app data/ folder (password, keys, sessions and sync). It contains sensitive data; do not share the ZIP.',
+    'Adds the app data/ folder (settings, sessions and sync). Requires confirming your password.',
+  'settings.download.secrets': 'Include encryption keys (.secrets-key and .secret)',
+  'settings.download.secrets.desc':
+    'Required to decrypt stored tokens when restoring on another server. Leave off unless making a full backup in a safe place.',
   'settings.hiddenFolders': 'Hidden folders',
   'settings.hiddenFolders.example': '_resources',
   'settings.hiddenFolders.desc':
@@ -728,6 +731,7 @@ export const en: Messages = {
   'ai.error.tooLong': 'The text is too long for the AI (maximum {max} characters)',
   'ai.error.instructionTooLong': 'The instruction is too long',
   'ai.error.rateLimited': 'Too many AI requests. Wait a moment',
+  'ai.error.forbiddenUrl': 'Provider network address is not allowed',
 
   'aiSettings.intro': 'AI providers for editing notes (Ctrl/Cmd+K). Any OpenAI-compatible API ({endpoint}) works: DeepSeek, Gemini, OpenAI, OpenRouter, Ollama... With no providers, the feature is hidden.',
   'aiSettings.providers': 'Providers',
@@ -741,6 +745,7 @@ export const en: Messages = {
   'aiSettings.key.none': 'No saved key (not needed for a local Ollama).',
   'aiSettings.key.fromEnv': 'The environment variable {env} is used; it takes priority over the saved key.',
   'aiSettings.key.willForget': 'The saved key will be deleted when you save.',
+  'aiSettings.key.originChanged': 'The base URL changed: for security, the previous key will not be reused; enter it again if needed.',
   'aiSettings.key.unreadable': 'The saved key cannot be decrypted (the encryption key changed): type it again.',
   'aiSettings.edit': 'Edit',
   'aiSettings.keyShort.saved': 'key saved',
@@ -767,6 +772,7 @@ export const en: Messages = {
   'aiSettings.actionProvider': 'Provider',
   'aiSettings.actionProvider.default': 'The one chosen in the bar',
   'aiSettings.addAction': 'Add action',
+  'aiSettings.passwordHint': 'Confirm your current password to use environment variables or local/HTTP URLs.',
   'aiSettings.encryption.env': 'Secrets (AI keys and the GitHub token) are stored encrypted (AES-256-GCM) with the key from SECRETS_KEY.',
   'aiSettings.encryption.file': 'Secrets (AI keys and the GitHub token) are stored encrypted (AES-256-GCM) with the key in {file}. So that a copy of data/ is not enough to read them, set {env} in the server environment (64 hex characters) and type the AI keys and the GitHub token again.',
 

@@ -49,6 +49,8 @@ const PRESETS = [
 interface DraftProvider {
   id: number;
   from?: string;
+  initialBaseUrl?: string;
+  initialApiKeyEnv?: string;
   name: string;
   baseUrl: string;
   model: string;
@@ -76,11 +78,52 @@ interface Draft {
 
 let nextId = 1;
 
+const originOf = (raw: string): string => {
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.origin : '';
+  } catch {
+    return '';
+  }
+};
+
+const isSensitiveUrl = (raw: string): boolean => {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== 'https:') return true;
+    const h = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    return (
+      h === 'localhost' ||
+      h.endsWith('.localhost') ||
+      h.endsWith('.local') ||
+      h.endsWith('.internal') ||
+      /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(h) ||
+      h === '::1' ||
+      /^(fc|fd|fe80)/i.test(h)
+    );
+  } catch {
+    return false;
+  }
+};
+
+const keyOriginChanged = (p: DraftProvider): boolean =>
+  Boolean(p.hasKey && !p.forgetKey && p.initialBaseUrl && originOf(p.baseUrl) !== originOf(p.initialBaseUrl));
+
+const providerNeedsPassword = (p: DraftProvider): boolean => {
+  const sameOrigin = Boolean(p.initialBaseUrl && originOf(p.baseUrl) === originOf(p.initialBaseUrl));
+  const env = p.apiKeyEnv.trim();
+  if (env && (env !== (p.initialApiKeyEnv ?? '') || !sameOrigin)) return true;
+  if (isSensitiveUrl(p.baseUrl) && !sameOrigin) return true;
+  return false;
+};
+
 const toDraft = (s: Settings): Draft => {
   const providers = s.providers.map((p) => ({
     ...p,
     id: nextId++,
     from: p.name,
+    initialBaseUrl: p.baseUrl,
+    initialApiKeyEnv: p.apiKeyEnv,
     apiKey: '',
     forgetKey: false,
   }));
@@ -98,7 +141,7 @@ const toDraft = (s: Settings): Draft => {
   };
 };
 
-const toUpdate = (d: Draft): AiSettingsUpdate => {
+const toUpdate = (d: Draft, password?: string): AiSettingsUpdate => {
   const nameOf = (id: number | null) => d.providers.find((p) => p.id === id)?.name.trim() ?? '';
   return {
     providers: d.providers.map((p) => ({
@@ -117,6 +160,7 @@ const toUpdate = (d: Draft): AiSettingsUpdate => {
       prompt: a.prompt.trim(),
       ...(a.provider !== null && nameOf(a.provider) ? { provider: nameOf(a.provider) } : {}),
     })),
+    ...(password ? { password } : {}),
   };
 };
 
@@ -125,6 +169,8 @@ export default function AiSettings() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState('');
+  const [forcePassword, setForcePassword] = useState(false);
   const [message, setMessage] = useState<{
     error: boolean;
     text: string;
@@ -139,6 +185,8 @@ export default function AiSettings() {
     setSettings(s);
     setDraft(toDraft(s));
     setDirty(false);
+    setPassword('');
+    setForcePassword(false);
     setTests({});
     setOpen(new Set());
   };
@@ -233,15 +281,19 @@ export default function AiSettings() {
       actions: d.actions.map((a) => (a.id === id ? { ...a, ...patch } : a)),
     }));
 
+  const needsPassword = forcePassword || draft.providers.some(providerNeedsPassword);
+
   const save = async () => {
     setBusy(true);
     setMessage(null);
     try {
-      apply(await aiApi.saveSettings(toUpdate(draft)));
+      apply(await aiApi.saveSettings(toUpdate(draft, needsPassword ? password : undefined)));
       setMessage({ error: false, text: t('common.saved') });
       reloadAiConfig();
     } catch (err) {
-      setMessage({ error: true, text: (err as Error).message });
+      const apiErr = err as { data?: { code?: string }; message?: string };
+      if (apiErr.data?.code === 'passwordRequired') setForcePassword(true);
+      setMessage({ error: true, text: apiErr.message || String(err) });
     }
     setBusy(false);
   };
@@ -273,13 +325,16 @@ export default function AiSettings() {
     if (p.envKey) return p.apiKeyEnv;
     if (p.forgetKey) return t('aiSettings.keyShort.forget');
     if (p.keyError) return t('aiSettings.keyShort.unreadable');
-    if (p.hasKey || p.apiKey.trim()) return t('aiSettings.keyShort.saved');
+    if (p.apiKey.trim()) return t('aiSettings.keyShort.saved');
+    if (keyOriginChanged(p)) return t('aiSettings.keyShort.none');
+    if (p.hasKey) return t('aiSettings.keyShort.saved');
     return t('aiSettings.keyShort.none');
   };
 
   const keyStatus = (p: DraftProvider) => {
     if (p.envKey) return t('aiSettings.key.fromEnv', { env: p.apiKeyEnv });
     if (p.forgetKey) return t('aiSettings.key.willForget');
+    if (keyOriginChanged(p) && !p.apiKey.trim()) return t('aiSettings.key.originChanged');
     if (p.keyError) return t('aiSettings.key.unreadable');
     if (p.hasKey) return t('aiSettings.key.saved');
     return t('aiSettings.key.none');
@@ -361,7 +416,10 @@ export default function AiSettings() {
                 <div className="setting-item">
                   <div className="setting-info">
                     <div className="setting-name">{t('aiSettings.key')}</div>
-                    <div className="setting-desc" style={p.keyError && !p.forgetKey ? errorStyle : undefined}>
+                    <div
+                      className="setting-desc"
+                      style={(p.keyError && !p.forgetKey) || (keyOriginChanged(p) && !p.apiKey.trim()) ? errorStyle : undefined}
+                    >
                       {keyStatus(p)}
                     </div>
                   </div>
@@ -370,7 +428,7 @@ export default function AiSettings() {
                     style={fieldStyle}
                     type="password"
                     autoComplete="off"
-                    placeholder={p.hasKey && !p.forgetKey ? `•••••••• (${t('aiSettings.key.savedShort')})` : 'sk-…'}
+                    placeholder={p.hasKey && !p.forgetKey && !keyOriginChanged(p) ? `•••••••• (${t('aiSettings.key.savedShort')})` : 'sk-…'}
                     value={p.apiKey}
                     onChange={(e) =>
                       updateProvider(p.id, {
@@ -601,6 +659,25 @@ export default function AiSettings() {
         </>
       )}
 
+      {needsPassword && dirty && (
+        <div className="setting-item" style={{ borderBottom: 'none', gap: 12, flexWrap: 'wrap' }}>
+          <div className="setting-info">
+            <div className="setting-desc">{t('aiSettings.passwordHint')}</div>
+          </div>
+          <input
+            className="setting-input"
+            style={fieldStyle}
+            type="password"
+            placeholder={t('password.current')}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && !busy && password && save()}
+            disabled={busy}
+          />
+        </div>
+      )}
+
       <div className="setting-item" style={{ borderBottom: 'none' }}>
         <div className="setting-info">
           {message && (
@@ -609,7 +686,7 @@ export default function AiSettings() {
             </div>
           )}
         </div>
-        <button onClick={save} disabled={busy || !dirty}>
+        <button onClick={save} disabled={busy || !dirty || (needsPassword && !password)}>
           {t('common.save')}
         </button>
       </div>

@@ -598,7 +598,10 @@ export const es = {
   'settings.download.trash.desc': 'Añade al ZIP los elementos borrados de la carpeta .trash.',
   'settings.download.data': 'Incluir configuración de la web',
   'settings.download.data.desc':
-    'Añade la carpeta data/ de la app (contraseña, claves, sesiones y sincronización). Contiene datos sensibles; no compartas el ZIP.',
+    'Añade la carpeta data/ de la app (configuración, sesiones y sincronización). Requiere confirmar tu contraseña.',
+  'settings.download.secrets': 'Incluir claves de cifrado (.secrets-key y .secret)',
+  'settings.download.secrets.desc':
+    'Necesarias para descifrar los tokens guardados al restaurar en otro servidor. No las incluyas salvo para una copia completa en lugar seguro.',
   'settings.hiddenFolders': 'Ocultar carpetas',
   'settings.hiddenFolders.example': '_recursos',
   'settings.hiddenFolders.desc':
@@ -731,6 +734,7 @@ export const es = {
   'ai.error.tooLong': 'El texto es demasiado largo para la IA (máximo {max} caracteres)',
   'ai.error.instructionTooLong': 'La instrucción es demasiado larga',
   'ai.error.rateLimited': 'Demasiadas peticiones a la IA. Espera un momento',
+  'ai.error.forbiddenUrl': 'Dirección de red del proveedor no permitida',
 
   'aiSettings.intro': 'Proveedores de IA para editar notas (Ctrl/Cmd+K). Sirve cualquier API compatible con OpenAI ({endpoint}): DeepSeek, Gemini, OpenAI, OpenRouter, Ollama... Sin proveedores, la función queda oculta.',
   'aiSettings.providers': 'Proveedores',
@@ -744,6 +748,7 @@ export const es = {
   'aiSettings.key.none': 'Sin clave guardada (no hace falta para Ollama en local).',
   'aiSettings.key.fromEnv': 'Se usa la variable de entorno {env}, que tiene prioridad sobre la clave guardada.',
   'aiSettings.key.willForget': 'La clave guardada se borrará al guardar.',
+  'aiSettings.key.originChanged': 'Ha cambiado la URL base: por seguridad, la clave anterior no se reutilizará; escríbela de nuevo si hace falta.',
   'aiSettings.key.unreadable': 'La clave guardada no se puede descifrar (ha cambiado la clave de cifrado): vuelve a escribirla.',
   'aiSettings.edit': 'Editar',
   'aiSettings.keyShort.saved': 'clave guardada',
@@ -770,6 +775,7 @@ export const es = {
   'aiSettings.actionProvider': 'Proveedor',
   'aiSettings.actionProvider.default': 'El elegido en la barra',
   'aiSettings.addAction': 'Añadir acción',
+  'aiSettings.passwordHint': 'Confirma tu contraseña actual para usar variables de entorno o URLs locales/HTTP.',
   'aiSettings.encryption.env': 'Los secretos (claves de IA y token de GitHub) se guardan cifrados (AES-256-GCM) con la clave de SECRETS_KEY.',
   'aiSettings.encryption.file': 'Los secretos (claves de IA y token de GitHub) se guardan cifrados (AES-256-GCM) con la clave de {file}. Para que una copia de data/ no baste para leerlos, define {env} en el entorno del servidor (64 caracteres hexadecimales) y vuelve a escribir las claves de IA y el token de GitHub.',
 

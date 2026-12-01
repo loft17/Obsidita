@@ -236,8 +236,8 @@ export const settingsApi = {
   getOtp: (): Promise<{ enabled: boolean; recoveryLeft: number }> => request('/settings/otp'),
   // `qr`: imagen (data: URL) para escanear con la app; null si no se pudo generar
   setupOtp: (): Promise<{ secret: string; uri: string; qr: string | null }> => post('/settings/otp/setup'),
-  enableOtp: (secret: string, code: string): Promise<{ enabled: true; recoveryCodes: string[] }> =>
-    post('/settings/otp/enable', { secret, code }),
+  enableOtp: (secret: string, code: string, password: string): Promise<{ enabled: true; recoveryCodes: string[] }> =>
+    post('/settings/otp/enable', { secret, code, password }),
   // Desactivar y generar códigos nuevos exigen la contraseña y un código (de la app o de recuperación)
   disableOtp: (password: string, code: string): Promise<{ enabled: false }> =>
     post('/settings/otp/disable', { password, code }),
@@ -258,11 +258,14 @@ export const settingsApi = {
   getAttachments: (): Promise<{ attachmentFolderPath: string }> => request('/settings/attachments'),
   setAttachments: (attachmentFolderPath: string): Promise<{ attachmentFolderPath: string }> =>
     post('/settings/attachments', { attachmentFolderPath }),
-  downloadVaultUrl: (opts: { git?: boolean; trash?: boolean; data?: boolean } = {}) => {
+  authorizeVaultDownload: (password: string, code?: string, includeSecrets = false): Promise<{ token: string }> =>
+    post('/settings/download-vault/authorize', { password, code, includeSecrets }),
+  downloadVaultUrl: (opts: { git?: boolean; trash?: boolean; data?: boolean; token?: string } = {}) => {
     const params = new URLSearchParams();
     if (opts.git) params.set('git', '1');
     if (opts.trash) params.set('trash', '1');
     if (opts.data) params.set('data', '1');
+    if (opts.token) params.set('token', opts.token);
     const qs = params.toString();
     return `${API_URL}/settings/download-vault${qs ? `?${qs}` : ''}`;
   },
@@ -458,6 +461,7 @@ export interface AiSettingsUpdate {
   fallback: string[];
   providers: { name: string; from?: string; baseUrl: string; model: string; apiKeyEnv: string; apiKey?: string | null }[];
   actions: AiAction[];
+  password?: string;
 }
 
 export const aiApi = {

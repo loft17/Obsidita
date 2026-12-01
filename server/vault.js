@@ -29,7 +29,8 @@ const guardPath = (vaultPath, userPath) => {
   // Los ajustes que sí necesita la web (app.json) se leen y escriben aparte, en readAppConfig/updateAppConfig
   // .git/ igual: sus hooks y su config (core.fsmonitor...) ejecutan código en el servidor
   // cada vez que la sincronización con GitHub lanza git
-  if (['.obsidian', '.git'].includes(rel.split(sep)[0].toLowerCase())) {
+  // .trash/ tiene su propia API (/api/files/trash*), no debe leerse ni modificarse directamente
+  if (['.obsidian', '.git', '.trash'].includes(rel.split(sep)[0].toLowerCase())) {
     throw new Error('Ruta protegida');
   }
   // Los enlaces simbólicos no pueden sacar la ruta fuera de la bóveda: se resuelve

@@ -181,7 +181,7 @@ if (existsSync(distPath)) {
 }
 
 // Routes
-app.use('/api/setup', setupRoutes(dataDir, sessions));
+app.use('/api/setup', setupRoutes(dataDir, sessions, loginLimiter));
 app.use('/api/auth', authRoutes(dataDir, sessions, loginLimiter));
 
 // Protected routes (require login)
@@ -219,14 +219,17 @@ app.use('/api/links', shortLinksRoutes(dataDir));
 const noteJson = express.json({ limit: MAX_NOTE_MB * 1024 * 1024 });
 app.use(
   '/api/files',
-  (req, res, next) => (req.path.toLowerCase() === '/upload' ? next() : noteJson(req, res, next)),
+  (req, res, next) => {
+    const p = req.path.toLowerCase();
+    return p === '/upload' || p === '/convert-image' ? next() : noteJson(req, res, next);
+  },
   filesRoutes(dataDir, getConfig)
 );
 app.use('/api/search', searchRoutes(dataDir, getConfig));
 app.use('/api/sync', syncRoutes(syncManager, getConfig));
 app.use('/api/fonts', fontsRoutes());
 // Hasta 4 bytes por carácter (UTF-8 y escapes de JSON) más la instrucción
-app.use('/api/ai', express.json({ limit: AI_MAX_CHARS * 4 + 64 * 1024 }), aiRoutes(dataDir, getConfig));
+app.use('/api/ai', express.json({ limit: AI_MAX_CHARS * 4 + 64 * 1024 }), aiRoutes(dataDir, getConfig, loginLimiter));
 
 // Cualquier /api que no haya casado es un 404 en JSON. Si cayera en el fallback del SPA
 // devolvería index.html con un 200 y el cliente fallaría al leer el mensaje de error
@@ -317,6 +320,12 @@ app.listen(port, host, () => {
     createLogger('Security').warn(
       `HOST=${host} sin TRUST_PROXY: si hay un proxy con HTTPS delante, la cookie de sesión se emite sin Secure ` +
         'y el límite de intentos de login ve la IP del proxy. Define TRUST_PROXY=1.'
+    );
+  }
+  if (trustProxy && (!host || !isLoopback(host))) {
+    createLogger('Security').warn(
+      `TRUST_PROXY está definido pero HOST escucha fuera de loopback (${host || '0.0.0.0'}): ` +
+        'cualquiera que conecte directo sin pasar por el proxy puede falsificar X-Forwarded-For y evadir el límite de intentos. Define HOST=127.0.0.1.'
     );
   }
 });

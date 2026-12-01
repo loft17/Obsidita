@@ -45,3 +45,10 @@ export const SESSION_IDLE = num('SESSION_IDLE_DAYS', 7) * DAY;
 export const AI_MAX_CHARS = int('AI_MAX_CHARS', 40000); // texto enviado (selección o nota)
 export const AI_RATE_MAX = int('AI_RATE_MAX', 10); // peticiones por minuto y por sesión
 export const AI_TIMEOUT_MS = num('AI_TIMEOUT_S', 60) * 1000; // espera máxima por proveedor
+// Permitir URLs locales/privadas (p. ej. Ollama en 127.0.0.1); pon 0 para bloquearlas siempre
+export const AI_ALLOW_PRIVATE_URLS = !['0', 'false', 'no', 'off'].includes((process.env.AI_ALLOW_PRIVATE_URLS || '').trim().toLowerCase());
+// Lista opcional de variables permitidas para apiKeyEnv (separadas por comas o espacios)
+export const AI_ALLOWED_ENV = (process.env.AI_ALLOWED_ENV || '')
+  .split(/[\s,;]+/)
+  .map((s) => s.trim())
+  .filter(Boolean);

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import crypto from 'crypto';
 import { mkdirSync, existsSync, statSync, readdirSync, readFileSync } from 'fs';
 import { readdir, lstat } from 'fs/promises';
 import { join } from 'path';
@@ -20,7 +21,7 @@ import * as limits from '../limits.js';
 import { loadZipArchive, ZIP_LEVEL } from '../lazy.js';
 import { getUpdateStatus } from '../updates.js';
 import { DEFAULT_UPLOAD_EXTENSIONS, parseUploadExtensions, uploadExtensions } from '../uploads.js';
-import { writeFileAtomic, backupData } from '../dataFiles.js';
+import { writeFileAtomic, backupData, updateConfig } from '../dataFiles.js';
 import { createLogger } from '../logger.js';
 const log = createLogger('Settings');
 
@@ -127,8 +128,15 @@ export default (dataDir, getConfig, limiter, sessions) => {
         return res.status(400).json({ error: 'La ruta existe pero no es una carpeta' });
       }
       mkdirSync(full, { recursive: true });
-      backupData(dataDir, 'vault-path');
-      writeFileAtomic(configPath, JSON.stringify({ ...cfg, vaultPath: full }, null, 2));
+      const outcome = updateConfig(dataDir, (fresh) => {
+        if (!fresh) return { value: { status: 400, error: 'Not configured' } };
+        if (fresh.passwordHash !== cfg.passwordHash) {
+          return { value: { status: 403, error: 'Contraseña incorrecta' } };
+        }
+        backupData(dataDir, 'vault-path');
+        return { cfg: { ...fresh, vaultPath: full }, value: { status: 200 } };
+      });
+      if (outcome.status !== 200) return res.status(outcome.status).json({ error: outcome.error });
       res.json({ vaultPath: full });
     } catch (err) {
       res.status(500).json({ error: publicError(err, 'No se pudo cambiar la ruta') });
@@ -157,8 +165,15 @@ export default (dataDir, getConfig, limiter, sessions) => {
         return res.status(400).json({ error: `La contraseña nueva debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres` });
       }
       const passwordHash = await hashPassword(newPassword);
-      backupData(dataDir, 'password');
-      writeFileAtomic(configPath, JSON.stringify({ ...getConfig(), passwordHash }, null, 2));
+      const outcome = updateConfig(dataDir, (fresh) => {
+        if (!fresh) return { value: { status: 400, error: 'Not configured' } };
+        if (fresh.passwordHash !== cfg.passwordHash) {
+          return { value: { status: 403, error: 'Contraseña incorrecta' } };
+        }
+        backupData(dataDir, 'password');
+        return { cfg: { ...fresh, passwordHash }, value: { status: 200 } };
+      });
+      if (outcome.status !== 200) return res.status(outcome.status).json({ error: outcome.error });
       sessions.destroyAll();
       res.cookie('token', sessions.create(), sessionCookie(req));
       res.json({ success: true });
@@ -197,32 +212,10 @@ export default (dataDir, getConfig, limiter, sessions) => {
     res.json({ secret, uri, qr });
   });
 
-  router.post('/otp/enable', (req, res) => {
-    const cfg = getConfig();
-    if (!cfg) return res.status(400).json({ error: 'Not configured' });
-    if (otpEnabled(cfg)) return res.status(409).json({ error: 'La verificación en dos pasos ya está activada' });
-    const secret = String(req.body?.secret ?? '').replace(/[\s-]/g, '').toUpperCase();
-    if (!validOtpSecret(secret)) return res.status(400).json({ error: 'Clave no válida' });
-    if (!verifyEnrollmentCode(secret, req.body?.code)) {
-      return res.status(400).json({ error: 'Código incorrecto. Revisa la hora del móvil y prueba con el código actual' });
-    }
-    try {
-      const next = enableOtpConfig(cfg, dataDir, secret);
-      backupData(dataDir, 'otp-enable');
-      writeFileAtomic(configPath, JSON.stringify(next.cfg, null, 2));
-      res.json({ enabled: true, recoveryCodes: next.recoveryCodes });
-    } catch (err) {
-      res.status(500).json({ error: publicError(err, 'No se pudo activar la verificación en dos pasos') });
-    }
-  });
-
-  // Acciones sensibles del segundo factor (desactivar, códigos nuevos): exigen la contraseña y un
-  // código de la app o de recuperación, con el mismo límite de intentos que el login.
-  // `action(cfg)` recibe la configuración verificada y devuelve { cfg, body } para guardar y responder
-  const withOtpConfirmation = async (req, res, action) => {
-    const cfg = getConfig();
-    if (!cfg) return res.status(400).json({ error: 'Not configured' });
-    if (!otpEnabled(cfg)) return res.status(409).json({ error: 'La verificación en dos pasos no está activada' });
+  router.post('/otp/enable', async (req, res) => {
+    const initial = getConfig();
+    if (!initial) return res.status(400).json({ error: 'Not configured' });
+    if (otpEnabled(initial)) return res.status(409).json({ error: 'La verificación en dos pasos ya está activada' });
     const attempt = limiter.begin(req.ip);
     const { wait } = attempt;
     if (wait) {
@@ -231,20 +224,82 @@ export default (dataDir, getConfig, limiter, sessions) => {
     }
     try {
       const { password, code } = req.body ?? {};
-      if (!(await verifyPassword(password, cfg.passwordHash))) {
+      if (!(await verifyPassword(password, initial.passwordHash))) {
         attempt.fail();
         return res.status(403).json({ error: 'Contraseña incorrecta' });
       }
-      const check = checkSecondFactor(cfg, dataDir, code);
-      if (!check.ok) {
+      const secret = String(req.body?.secret ?? '').replace(/[\s-]/g, '').toUpperCase();
+      if (!validOtpSecret(secret)) return res.status(400).json({ error: 'Clave no válida' });
+      if (!verifyEnrollmentCode(secret, code)) {
         attempt.fail();
-        return res.status(403).json({ error: 'Código incorrecto' });
+        return res.status(400).json({ error: 'Código incorrecto. Revisa la hora del móvil y prueba con el código actual' });
+      }
+      const outcome = updateConfig(dataDir, (cfg) => {
+        if (!cfg) return { value: { status: 400, error: 'Not configured' } };
+        if (cfg.passwordHash !== initial.passwordHash) {
+          return { value: { status: 403, error: 'Contraseña incorrecta', fail: true } };
+        }
+        if (otpEnabled(cfg)) {
+          return { value: { status: 409, error: 'La verificación en dos pasos ya está activada' } };
+        }
+        const next = enableOtpConfig(cfg, dataDir, secret);
+        backupData(dataDir, 'otp-enable');
+        return { cfg: next.cfg, value: { status: 200, body: { enabled: true, recoveryCodes: next.recoveryCodes } } };
+      });
+      if (outcome.status !== 200) {
+        if (outcome.fail) attempt.fail();
+        return res.status(outcome.status).json({ error: outcome.error });
       }
       attempt.succeed();
-      const next = action(check.cfg);
-      backupData(dataDir, 'otp');
-      writeFileAtomic(configPath, JSON.stringify(next.cfg, null, 2));
-      res.json(next.body);
+      res.json(outcome.body);
+    } catch (err) {
+      res.status(500).json({ error: publicError(err, 'No se pudo activar la verificación en dos pasos') });
+    } finally {
+      attempt.release();
+    }
+  });
+
+  // Acciones sensibles del segundo factor (desactivar, códigos nuevos): exigen la contraseña y un
+  // código de la app o de recuperación, con el mismo límite de intentos que el login.
+  // `action(cfg)` recibe la configuración verificada y devuelve { cfg, body } para guardar y responder
+  const withOtpConfirmation = async (req, res, action) => {
+    const initial = getConfig();
+    if (!initial) return res.status(400).json({ error: 'Not configured' });
+    if (!otpEnabled(initial)) return res.status(409).json({ error: 'La verificación en dos pasos no está activada' });
+    const attempt = limiter.begin(req.ip);
+    const { wait } = attempt;
+    if (wait) {
+      res.set('Retry-After', String(wait));
+      return res.status(429).json({ error: `Demasiados intentos. Prueba de nuevo en ${Math.ceil(wait / 60)} min` });
+    }
+    try {
+      const { password, code } = req.body ?? {};
+      if (!(await verifyPassword(password, initial.passwordHash))) {
+        attempt.fail();
+        return res.status(403).json({ error: 'Contraseña incorrecta' });
+      }
+      const outcome = updateConfig(dataDir, (cfg) => {
+        if (!cfg) return { value: { status: 400, error: 'Not configured' } };
+        if (cfg.passwordHash !== initial.passwordHash) {
+          return { value: { status: 403, error: 'Contraseña incorrecta', fail: true } };
+        }
+        if (!otpEnabled(cfg)) {
+          return { value: { status: 409, error: 'La verificación en dos pasos no está activada' } };
+        }
+        const check = checkSecondFactor(cfg, dataDir, code);
+        if (!check.ok) {
+          return { value: { status: 403, error: 'Código incorrecto', fail: true } };
+        }
+        const next = action(check.cfg);
+        backupData(dataDir, 'otp');
+        return { cfg: next.cfg, value: { status: 200, body: next.body } };
+      });
+      if (outcome.status !== 200) {
+        if (outcome.fail) attempt.fail();
+        return res.status(outcome.status).json({ error: outcome.error });
+      }
+      attempt.succeed();
+      res.json(outcome.body);
     } catch (err) {
       res.status(500).json({ error: publicError(err, 'No se pudo guardar') });
     } finally {
@@ -505,9 +560,70 @@ export default (dataDir, getConfig, limiter, sessions) => {
     }
   });
 
+  // Tokens efímeros (de un solo uso, 60 s) para autorizar la descarga de data/ en download-vault
+  const DOWNLOAD_TOKEN_TTL_MS = 60_000;
+  const DATA_SECRET_FILES = new Set(['.secrets-key', '.secret']);
+  const downloadTokens = new Map();
+  const pruneDownloadTokens = (now = Date.now()) => {
+    for (const [k, v] of downloadTokens) {
+      if (v.expiresAt <= now) downloadTokens.delete(k);
+    }
+  };
+
+  router.post('/download-vault/authorize', async (req, res) => {
+    const initial = getConfig();
+    if (!initial) return res.status(400).json({ error: 'Not configured' });
+    const attempt = limiter.begin(req.ip);
+    const { wait } = attempt;
+    if (wait) {
+      res.set('Retry-After', String(wait));
+      return res.status(429).json({ error: `Demasiados intentos. Prueba de nuevo en ${Math.ceil(wait / 60)} min` });
+    }
+    try {
+      const { password, code, includeSecrets } = req.body ?? {};
+      if (!(await verifyPassword(password, initial.passwordHash))) {
+        attempt.fail();
+        return res.status(403).json({ error: 'Contraseña incorrecta' });
+      }
+      const outcome = updateConfig(dataDir, (cfg) => {
+        if (!cfg) return { value: { status: 400, error: 'Not configured' } };
+        if (cfg.passwordHash !== initial.passwordHash) {
+          return { value: { status: 403, error: 'Contraseña incorrecta', fail: true } };
+        }
+        if (otpEnabled(cfg)) {
+          const check = checkSecondFactor(cfg, dataDir, code);
+          if (!check.ok) {
+            return { value: { status: 403, error: 'Código incorrecto', fail: true } };
+          }
+          return { cfg: check.cfg, value: { status: 200 } };
+        }
+        return { value: { status: 200 } };
+      });
+      if (outcome.status !== 200) {
+        if (outcome.fail) attempt.fail();
+        return res.status(outcome.status).json({ error: outcome.error });
+      }
+      attempt.succeed();
+      pruneDownloadTokens();
+      if (downloadTokens.size >= 32) {
+        downloadTokens.delete(downloadTokens.keys().next().value);
+      }
+      const token = crypto.randomBytes(24).toString('hex');
+      downloadTokens.set(token, {
+        expiresAt: Date.now() + DOWNLOAD_TOKEN_TTL_MS,
+        includeSecrets: includeSecrets === true,
+      });
+      res.json({ token });
+    } catch (err) {
+      res.status(500).json({ error: publicError(err, 'No se pudo autorizar la descarga') });
+    } finally {
+      attempt.release();
+    }
+  });
+
   // Descargar el vault completo como ZIP. Se envía por streaming: el navegador lo guarda
   // directamente sin cargarlo en memoria. .git y .trash se excluyen salvo ?git=1 / ?trash=1.
-  // ?data=1 añade la carpeta data/ de la app (configuración, sesiones, sync; sin copias de seguridad)
+  // ?data=1 añade la carpeta data/ de la app (requiere token de un solo uso de /download-vault/authorize)
   router.get('/download-vault', async (req, res) => {
     const cfg = getConfig();
     if (!cfg) return res.status(400).json({ error: 'Not configured' });
@@ -516,6 +632,17 @@ export default (dataDir, getConfig, limiter, sessions) => {
     if (req.query.git !== '1') excluded.add('.git');
     if (req.query.trash !== '1') excluded.add('.trash');
     const includeData = req.query.data === '1';
+    let includeSecrets = false;
+    if (includeData) {
+      pruneDownloadTokens();
+      const rawToken = typeof req.query.token === 'string' ? req.query.token : '';
+      const grant = rawToken ? downloadTokens.get(rawToken) : null;
+      if (!grant) {
+        return res.status(403).json({ error: 'Se requiere confirmar la contraseña para incluir la configuración' });
+      }
+      downloadTokens.delete(rawToken);
+      includeSecrets = grant.includeSecrets;
+    }
 
     try {
       const ZipArchive = await loadZipArchive();
@@ -568,9 +695,11 @@ export default (dataDir, getConfig, limiter, sessions) => {
       addDirToArchive(vaultPath);
 
       if (includeData) {
-        // Solo los archivos sueltos de data/: se omiten las copias de seguridad (data/backups) y los temporales
+        // Solo los archivos sueltos de data/: se omiten las copias de seguridad (data/backups),
+        // los temporales y, salvo autorización explícita, las claves maestras (.secrets-key, .secret)
         for (const entry of readdirSync(dataDir, { withFileTypes: true })) {
           if (!entry.isFile() || entry.name.endsWith('.tmp')) continue;
+          if (!includeSecrets && DATA_SECRET_FILES.has(entry.name)) continue;
           archive.file(join(dataDir, entry.name), { name: `data/${entry.name}` });
         }
       }

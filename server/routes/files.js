@@ -48,8 +48,9 @@ const escapeHtml = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const PRINT_SCRIPT = "window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });";
-// La página de exportación solo puede ejecutar su script de impresión
-const PRINT_CSP = `default-src 'none'; script-src ${scriptHash(PRINT_SCRIPT)}; style-src 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'none'`;
+// La página de exportación solo puede ejecutar su script de impresión y respeta remoteImages
+const printCsp = (remoteImages) =>
+  `default-src 'none'; script-src ${scriptHash(PRINT_SCRIPT)}; style-src 'unsafe-inline'; img-src 'self' data:${remoteImages ? ' https:' : ''}; frame-ancestors 'none'`;
 
 // Página imprimible de la nota `filePath` (ruta dentro del vault). La usan la ruta de la API
 // y la ruta corta /pdf/<nota>.md de index.js
@@ -60,7 +61,7 @@ export const sendPrintPage = async (cfg, filePath, res) => {
   const files = vault.listTree(cfg.vaultPath).filter((item) => item.type !== 'folder').map((item) => item.path);
   const title = escapeHtml(filePath.split('/').pop().replace(/\.md$/i, ''));
   const html = await renderPrintMarkdown(body, filePath, files);
-  res.set('Content-Security-Policy', PRINT_CSP);
+  res.set('Content-Security-Policy', printCsp(cfg?.remoteImages === true));
   res.type('html').send(`<!DOCTYPE html>
 <html>
 <head>
@@ -158,9 +159,9 @@ export default (dataDir, getConfig) => {
       const note = String(req.query.note || '');
       const name = String(req.query.name || '');
       if (!name || !Buffer.isBuffer(req.body) || !req.body.length) throw new Error('Archivo vacío');
+      if (!isUploadable(cfg, name)) throw new Error('Tipo de archivo no permitido');
       let folder;
       if (req.query.folder !== undefined) {
-        if (!isUploadable(cfg, name)) throw new Error('Tipo de archivo no permitido');
         folder = String(req.query.folder).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
       } else {
         folder = vault.attachmentFolder(cfg.vaultPath, note);

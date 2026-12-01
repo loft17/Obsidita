@@ -10,7 +10,7 @@ let loaded = false;
 
 // Pone el CSS en la página (vacío = quita la hoja)
 export function applyCustomCss(css: string) {
-  let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
+  let el = document.head.querySelector(`style#${STYLE_ID}`) as HTMLStyleElement | null;
   if (!css.trim()) {
     el?.remove();
     return;

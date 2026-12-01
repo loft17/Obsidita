@@ -243,6 +243,12 @@ export default function FilesSection() {
   const [includeGit, setIncludeGit] = useState(false);
   const [includeTrash, setIncludeTrash] = useState(false);
   const [includeData, setIncludeData] = useState(false);
+  const [includeSecrets, setIncludeSecrets] = useState(false);
+  const [downloadPassword, setDownloadPassword] = useState('');
+  const [downloadCode, setDownloadCode] = useState('');
+  const [downloadError, setDownloadError] = useState('');
+  const [downloading, setDownloading] = useState(false);
+  const [otpActive, setOtpActive] = useState(false);
   const t = useT();
 
   useEffect(() => {
@@ -254,6 +260,14 @@ export default function FilesSection() {
       })
       .catch((err) => setVaultError(err.message));
   }, []);
+
+  useEffect(() => {
+    if (!includeData) return;
+    settingsApi
+      .getOtp()
+      .then((r) => setOtpActive(r.enabled))
+      .catch(() => {});
+  }, [includeData]);
 
   const saveVault = async () => {
     setVaultError('');
@@ -268,8 +282,39 @@ export default function FilesSection() {
     }
   };
 
-  // Enlace directo: el navegador descarga el ZIP por streaming sin guardarlo en memoria
-  const downloadUrl = settingsApi.downloadVaultUrl({ git: includeGit, trash: includeTrash, data: includeData });
+  // Enlace directo sin data/; con data=1 se autoriza primero con contraseña (y OTP si aplica)
+  const downloadUrl = settingsApi.downloadVaultUrl({ git: includeGit, trash: includeTrash });
+  const canAuthorizeDownload = !downloading && downloadPassword !== '' && (!otpActive || downloadCode.trim() !== '');
+
+  const downloadWithData = async () => {
+    setDownloadError('');
+    setDownloading(true);
+    try {
+      const { token } = await settingsApi.authorizeVaultDownload(
+        downloadPassword,
+        otpActive ? downloadCode.trim() : undefined,
+        includeSecrets,
+      );
+      const url = settingsApi.downloadVaultUrl({
+        git: includeGit,
+        trash: includeTrash,
+        data: true,
+        token,
+      });
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setDownloadPassword('');
+      setDownloadCode('');
+    } catch (err) {
+      setDownloadError((err as Error).message);
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <>
@@ -342,18 +387,83 @@ export default function FilesSection() {
             <div className="setting-desc">{t('settings.download.data.desc')}</div>
           </div>
           <label className="setting-toggle">
-            <input type="checkbox" checked={includeData} onChange={(e) => setIncludeData(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={includeData}
+              onChange={(e) => {
+                setIncludeData(e.target.checked);
+                if (!e.target.checked) {
+                  setIncludeSecrets(false);
+                  setDownloadPassword('');
+                  setDownloadCode('');
+                  setDownloadError('');
+                }
+              }}
+            />
             <span />
           </label>
         </div>
+        {includeData && (
+          <>
+            <div className="setting-item">
+              <div className="setting-info">
+                <div className="setting-name">{t('settings.download.secrets')}</div>
+                <div className="setting-desc">{t('settings.download.secrets.desc')}</div>
+              </div>
+              <label className="setting-toggle">
+                <input type="checkbox" checked={includeSecrets} onChange={(e) => setIncludeSecrets(e.target.checked)} />
+                <span />
+              </label>
+            </div>
+            <div className="setting-item">
+              <input
+                className="setting-input"
+                type="password"
+                placeholder={t('password.current')}
+                autoComplete="current-password"
+                value={downloadPassword}
+                onChange={(e) => setDownloadPassword(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && canAuthorizeDownload && downloadWithData()}
+                disabled={downloading}
+              />
+              {otpActive && (
+                <input
+                  className="setting-input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder={t('otp.code')}
+                  maxLength={9}
+                  value={downloadCode}
+                  onChange={(e) => setDownloadCode(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && canAuthorizeDownload && downloadWithData()}
+                  disabled={downloading}
+                />
+              )}
+            </div>
+            {downloadError && (
+              <div className="setting-item">
+                <div className="setting-desc" style={errorStyle}>
+                  {downloadError}
+                </div>
+              </div>
+            )}
+          </>
+        )}
         <div className="setting-item">
           <div className="setting-info">
             <div className="setting-name">{t('common.download')}</div>
             <div className="setting-desc">{t('settings.download.desc')}</div>
           </div>
-          <a className="button" href={downloadUrl} download>
-            {t('common.download')}
-          </a>
+          {includeData ? (
+            <button onClick={downloadWithData} disabled={!canAuthorizeDownload}>
+              {t('common.download')}
+            </button>
+          ) : (
+            <a className="button" href={downloadUrl} download>
+              {t('common.download')}
+            </a>
+          )}
         </div>
       </div>
 

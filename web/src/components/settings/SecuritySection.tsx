@@ -58,7 +58,7 @@ function TwoFactorSection() {
   const enable = () =>
     run(async () => {
       if (!setup) return;
-      const r = await settingsApi.enableOtp(setup.secret, code.trim());
+      const r = await settingsApi.enableOtp(setup.secret, code.trim(), password);
       reset();
       setEnabled(true);
       setRecoveryLeft(r.recoveryCodes.length);
@@ -85,7 +85,7 @@ function TwoFactorSection() {
     });
 
   const secretText = setup?.secret.match(/.{1,4}/g)?.join(' ') ?? '';
-  const canEnable = !busy && code.trim().length === 6;
+  const canEnable = !busy && password !== '' && code.trim().length === 6;
   const canConfirm = !busy && password !== '' && code.trim() !== '';
 
   return (
@@ -139,6 +139,16 @@ function TwoFactorSection() {
             </div>
           </div>
           <div className="setting-item">
+            <input
+              className="setting-input"
+              type="password"
+              placeholder={t('password.current')}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && canEnable && enable()}
+              disabled={busy}
+            />
             <input
               className="setting-input"
               type="text"

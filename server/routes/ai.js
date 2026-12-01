@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import { join } from 'path';
 import { loadAi } from '../lazy.js';
-import { AI_MAX_CHARS, AI_RATE_MAX } from '../limits.js';
+import { AI_ALLOWED_ENV, AI_ALLOW_PRIVATE_URLS, AI_MAX_CHARS, AI_RATE_MAX } from '../limits.js';
 import { createSecretBox, secretsKeyEnv } from '../secretBox.js';
 import { writeFileAtomic } from '../dataFiles.js';
+import { verifyPassword } from '../password.js';
 import { publicError } from '../security.js';
+import { isSensitiveAiUrl, sameOrigin, urlOrigin, validateAiUrl } from '../aiNet.js';
 import { createLogger } from '../logger.js';
 const log = createLogger('AI');
 
@@ -19,16 +21,24 @@ const MAX_PROVIDERS = 20;
 const MAX_ACTIONS = 20;
 const NAME = /^[\w.-]{1,40}$/;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,99}$/;
-const INTERNAL_SECRET_ENV = /^(COOKIE_SECRET|SECRETS_KEY|AI_KEYS_SECRET)$/i;
+// Secretos internos y credenciales habituales de infraestructura que nunca deben enviarse a un proveedor de IA
+const BLOCKED_ENV_NAME =
+  /^(COOKIE_SECRET|SECRETS_KEY|AI_KEYS_SECRET|SESSION_|JWT_|AUTH_|GITHUB_|GH_|GIT_|AWS_|GCP_|GOOGLE_APPLICATION_|AZURE_|STRIPE_|PAYPAL_|NPM_|DOCKER_|KUBE|SSH_|PG|MYSQL_|DB_|DATABASE_|REDIS_|MONGO|SMTP_|MAIL_|SLACK_|DISCORD_|TELEGRAM_|TWILIO_|CLOUDFLARE_|DIGITALOCEAN_|HETZNER_|.*(?:PRIVATE|MASTER|ENCRYPTION|SIGNING|SECRET|ACCESS)_KEY$|.*AUTH_TOKEN$)/i;
 
-// Normaliza la sección `ai`: descarta proveedores sin URL http(s) o sin modelo, y nombres raros
+const isAllowedEnvVar = (name) => {
+  if (!ENV_NAME.test(name)) return false;
+  if (AI_ALLOWED_ENV.length > 0) return AI_ALLOWED_ENV.includes(name);
+  return /(KEY|TOKEN)$/i.test(name) && !BLOCKED_ENV_NAME.test(name);
+};
+
+// Normaliza la sección `ai`: descarta proveedores sin URL http(s) válida o sin modelo, y nombres raros
 export const readAiConfig = (cfg) => {
   const ai = cfg?.ai;
   if (!ai || typeof ai !== 'object') return null;
   const providers = {};
   for (const [name, p] of Object.entries(ai.providers ?? {})) {
     if (!NAME.test(name) || !p || typeof p.model !== 'string' || !p.model) continue;
-    if (typeof p.baseUrl !== 'string' || !/^https?:\/\//i.test(p.baseUrl)) continue;
+    if (typeof p.baseUrl !== 'string' || !urlOrigin(p.baseUrl)) continue;
     providers[name] = p;
   }
   const names = Object.keys(providers);
@@ -63,11 +73,11 @@ const rateLimited = (key) => {
   return limited;
 };
 
-// Valida lo que llega de Ajustes → IA y devuelve la nueva sección `ai` (null: sin proveedores,
-// la función se desactiva). Las claves solo se tocan si llegan: texto = guardar esta (cifrada),
-// null = olvidar la guardada, ausente o vacío = conservar la que hubiera (también al renombrar,
-// con `from`, el nombre anterior)
-const buildAiSection = (body, previous, box) => {
+// Valida lo que llega de Ajustes → IA y devuelve `{ ai, requiresPassword }` (ai=null: sin
+// proveedores, la función se desactiva). Las claves cifradas (`apiKeyEnc`) solo se conservan si
+// el origen (`scheme://host:port`) de `baseUrl` no cambia, evitando filtrar la clave guardada a
+// otro dominio. Configurar `apiKeyEnv` o URLs locales/privadas exige confirmar la contraseña.
+const buildAiSection = async (body, previous, box) => {
   const fail = (msg) => {
     throw new Error(msg);
   };
@@ -76,30 +86,45 @@ const buildAiSection = (body, previous, box) => {
   if (list.length > MAX_PROVIDERS) fail(`Como máximo ${MAX_PROVIDERS} proveedores`);
   const old = previous?.providers ?? {};
   const providers = {};
+  let requiresPassword = false;
+
   for (const p of list) {
     const name = String(p?.name ?? '').trim();
     if (!NAME.test(name)) fail(`Nombre de proveedor no válido: "${name}" (letras, números, - _ .)`);
     if (providers[name]) fail(`Proveedor repetido: ${name}`);
     const baseUrl = String(p.baseUrl ?? '').trim();
-    let url;
+    let check;
     try {
-      url = new URL(baseUrl);
-    } catch {
-      url = null;
+      check = await validateAiUrl(baseUrl, { allowPrivate: AI_ALLOW_PRIVATE_URLS, resolveDns: true });
+    } catch (err) {
+      // Si el dominio no resuelve aún por red/typo, validar al menos formato e IPs literales
+      if (typeof err?.code === 'string' && err.code.startsWith('E')) {
+        check = await validateAiUrl(baseUrl, { allowPrivate: AI_ALLOW_PRIVATE_URLS, resolveDns: false });
+      } else {
+        fail(`${err.message} en ${name}`);
+      }
     }
-    if (!url || !/^https?:$/.test(url.protocol) || baseUrl.length > 500) fail(`URL no válida en ${name}`);
     const model = String(p.model ?? '').trim();
     if (!model || model.length > 200) fail(`Falta el modelo de ${name}`);
     const apiKeyEnv = String(p.apiKeyEnv ?? '').trim();
     if (apiKeyEnv && !ENV_NAME.test(apiKeyEnv)) fail(`Nombre de variable no válido en ${name}`);
-    // La clave de la variable se envía como cabecera al servidor que indique baseUrl: solo se
-    // admiten variables con forma de clave de API, nunca los secretos internos de la app
-    // (COOKIE_SECRET, SECRETS_KEY...) que se podrían filtrar a una URL elegida desde la web
-    if (apiKeyEnv && (!/(KEY|TOKEN)$/i.test(apiKeyEnv) || INTERNAL_SECRET_ENV.test(apiKeyEnv))) {
-      fail(`La variable ${apiKeyEnv} no es una clave de API válida en ${name} (debe terminar en _API_KEY o similar)`);
+    if (apiKeyEnv && !isAllowedEnvVar(apiKeyEnv)) {
+      fail(
+        AI_ALLOWED_ENV.length > 0
+          ? `La variable ${apiKeyEnv} no está autorizada en AI_ALLOWED_ENV para ${name}`
+          : `La variable ${apiKeyEnv} no está permitida como clave de IA en ${name}`
+      );
     }
 
     const prev = old[typeof p.from === 'string' && old[p.from] ? p.from : name];
+    const sameBaseOrigin = prev ? sameOrigin(prev.baseUrl, baseUrl) : false;
+    if (apiKeyEnv && (!prev || prev.apiKeyEnv !== apiKeyEnv || !sameBaseOrigin)) {
+      requiresPassword = true;
+    }
+    if ((check.isPrivate || isSensitiveAiUrl(baseUrl)) && (!prev || !sameBaseOrigin)) {
+      requiresPassword = true;
+    }
+
     const entry = { baseUrl, model };
     if (apiKeyEnv) entry.apiKeyEnv = apiKeyEnv;
     if (typeof prev?.temperature === 'number') entry.temperature = prev.temperature;
@@ -107,44 +132,48 @@ const buildAiSection = (body, previous, box) => {
       const key = p.apiKey.trim();
       if (key.length > 1000 || /[\s\x00-\x1f\x7f]/.test(key)) fail(`Clave no válida en ${name}`);
       entry.apiKeyEnc = box.encrypt(key);
-    } else if (p.apiKey !== null && prev?.apiKeyEnc) {
+    } else if (p.apiKey !== null && prev?.apiKeyEnc && sameBaseOrigin) {
       entry.apiKeyEnc = prev.apiKeyEnc;
     }
     providers[name] = entry;
   }
   const names = Object.keys(providers);
-  if (!names.length) return null;
+  if (!names.length) return { ai: null, requiresPassword };
 
   const actions = Array.isArray(input.actions) ? input.actions : [];
   if (actions.length > MAX_ACTIONS) fail(`Como máximo ${MAX_ACTIONS} acciones`);
   return {
-    default: providers[input.default] ? input.default : names[0],
-    fallback: [...new Set(Array.isArray(input.fallback) ? input.fallback : [])].filter((n) => providers[n]),
-    providers,
-    actions: actions.map((a) => {
-      const name = String(a?.name ?? '').trim();
-      const prompt = String(a?.prompt ?? '').trim();
-      if (!name || name.length > 60) fail('Cada acción necesita un nombre (máximo 60 caracteres)');
-      if (!prompt || prompt.length > MAX_INSTRUCTION) fail(`Falta la instrucción de la acción ${name}`);
-      return { name, prompt, ...(providers[a.provider] ? { provider: a.provider } : {}) };
-    }),
+    requiresPassword,
+    ai: {
+      default: providers[input.default] ? input.default : names[0],
+      fallback: [...new Set(Array.isArray(input.fallback) ? input.fallback : [])].filter((n) => providers[n]),
+      providers,
+      actions: actions.map((a) => {
+        const name = String(a?.name ?? '').trim();
+        const prompt = String(a?.prompt ?? '').trim();
+        if (!name || name.length > 60) fail('Cada acción necesita un nombre (máximo 60 caracteres)');
+        if (!prompt || prompt.length > MAX_INSTRUCTION) fail(`Falta la instrucción de la acción ${name}`);
+        return { name, prompt, ...(providers[a.provider] ? { provider: a.provider } : {}) };
+      }),
+    },
   };
 };
 
-export default (dataDir, getConfig) => {
+export default (dataDir, getConfig, limiter) => {
   const router = Router();
   const configPath = join(dataDir, 'config.json');
   const box = createSecretBox(dataDir);
 
-  // Claves de cada proveedor: primero la variable de entorno, después la guardada desde la web
+  // Claves de cada proveedor: primero la variable de entorno (si sigue permitida), después la guardada
   const resolveKeys = (ai) => {
     const providers = {};
     for (const [name, p] of Object.entries(ai.providers)) {
-      const fromEnv = p.apiKeyEnv ? process.env[p.apiKeyEnv]?.trim() : '';
+      const envOk = p.apiKeyEnv && isAllowedEnvVar(p.apiKeyEnv);
+      const fromEnv = envOk ? process.env[p.apiKeyEnv]?.trim() : '';
       providers[name] = {
         ...p,
         apiKey: fromEnv || (p.apiKeyEnc ? box.decrypt(p.apiKeyEnc) : '') || '',
-        needsKey: Boolean(p.apiKeyEnv || p.apiKeyEnc),
+        needsKey: Boolean(envOk || p.apiKeyEnc),
       };
     }
     return { ...ai, providers };
@@ -159,7 +188,7 @@ export default (dataDir, getConfig) => {
       baseUrl: p?.baseUrl ?? '',
       model: p?.model ?? '',
       apiKeyEnv: p?.apiKeyEnv ?? '',
-      envKey: Boolean(p?.apiKeyEnv && process.env[p.apiKeyEnv]?.trim()),
+      envKey: Boolean(p?.apiKeyEnv && isAllowedEnvVar(p.apiKeyEnv) && process.env[p.apiKeyEnv]?.trim()),
       hasKey: Boolean(p?.apiKeyEnc),
       keyError: Boolean(p?.apiKeyEnc) && box.decrypt(p.apiKeyEnc) === null,
     }));
@@ -174,13 +203,44 @@ export default (dataDir, getConfig) => {
 
   router.get('/settings', (req, res) => res.json(publicSettings()));
 
-  router.post('/settings', (req, res) => {
+  router.post('/settings', async (req, res) => {
     const cfg = getConfig();
     if (!cfg) return res.status(400).json({ error: 'Not configured' });
+    let built;
     try {
-      const ai = buildAiSection(req.body, cfg.ai, box);
-      const { ai: _, ...rest } = cfg;
-      writeFileAtomic(configPath, JSON.stringify(ai ? { ...rest, ai } : rest, null, 2));
+      built = await buildAiSection(req.body, cfg.ai, box);
+    } catch (err) {
+      return res.status(400).json({ error: publicError(err, 'No se pudo guardar') });
+    }
+
+    if (built.requiresPassword) {
+      const attempt = limiter?.begin(req.ip);
+      if (attempt?.wait) {
+        res.set('Retry-After', String(attempt.wait));
+        return res.status(429).json({ error: `Demasiados intentos. Prueba de nuevo en ${Math.ceil(attempt.wait / 60)} min` });
+      }
+      try {
+        const pwd = req.body?.password;
+        if (!pwd || typeof pwd !== 'string') {
+          attempt?.release();
+          return res.status(403).json({ error: 'Introduce tu contraseña para guardar este cambio', code: 'passwordRequired' });
+        }
+        if (!(await verifyPassword(pwd, cfg.passwordHash))) {
+          attempt?.fail();
+          return res.status(403).json({ error: 'Contraseña incorrecta' });
+        }
+        attempt?.succeed();
+      } catch (err) {
+        return res.status(500).json({ error: publicError(err, 'No se pudo guardar') });
+      } finally {
+        attempt?.release();
+      }
+    }
+
+    try {
+      const latest = getConfig() ?? cfg;
+      const { ai: _, ...rest } = latest;
+      writeFileAtomic(configPath, JSON.stringify(built.ai ? { ...rest, ai: built.ai } : rest, null, 2));
       res.json(publicSettings());
     } catch (err) {
       res.status(400).json({ error: publicError(err, 'No se pudo guardar') });

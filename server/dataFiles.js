@@ -1,4 +1,4 @@
-import { openSync, writeSync, fsyncSync, closeSync, renameSync, rmSync, mkdirSync, readdirSync, lstatSync, copyFileSync, chmodSync } from 'fs';
+import { openSync, writeSync, fsyncSync, closeSync, renameSync, rmSync, mkdirSync, readdirSync, lstatSync, copyFileSync, chmodSync, readFileSync } from 'fs';
 import { join, dirname, basename } from 'path';
 import crypto from 'crypto';
 import { createLogger } from './logger.js';
@@ -25,6 +25,24 @@ export const writeFileAtomic = (path, data, mode = 0o600) => {
     rmSync(tmp, { force: true });
     throw err;
   }
+};
+
+// Lee config.json en el momento, ejecuta `updater(cfg)` de forma síncrona (sin puntos
+// de suspensión `await` entre lectura y escritura) y, si devuelve `{ cfg: next }` con un
+// objeto distinto de `cfg`, lo guarda atómicamente. Devuelve `result.value`.
+export const updateConfig = (dataDir, updater) => {
+  const configPath = join(dataDir, 'config.json');
+  let cfg = null;
+  try {
+    cfg = JSON.parse(readFileSync(configPath, 'utf8'));
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  const result = updater(cfg);
+  if (result?.cfg && result.cfg !== cfg) {
+    writeFileAtomic(configPath, JSON.stringify(result.cfg, null, 2));
+  }
+  return result?.value;
 };
 
 // Copia de seguridad de los archivos de data/ (config, sesiones, sync, secreto) antes de

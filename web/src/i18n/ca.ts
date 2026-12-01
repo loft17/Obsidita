@@ -600,7 +600,10 @@ export const ca: Messages = {
   'settings.download.trash.desc': 'Afegeix al ZIP els elements esborrats de la carpeta .trash.',
   'settings.download.data': 'Inclou la configuració de la web',
   'settings.download.data.desc':
-    'Afegeix la carpeta data/ de l\'app (contrasenya, claus, sessions i sincronització). Conté dades sensibles; no comparteixis el ZIP.',
+    'Afegeix la carpeta data/ de l\'app (configuració, sessions i sincronització). Requereix confirmar la teva contrasenya.',
+  'settings.download.secrets': 'Inclou claus de xifrat (.secrets-key i .secret)',
+  'settings.download.secrets.desc':
+    'Necessàries per desxifrar els tokens desats en restaurar en un altre servidor. No les incloguis tret d\'una còpia completa en un lloc segur.',
   'settings.hiddenFolders': 'Amaga carpetes',
   'settings.hiddenFolders.example': '_recursos',
   'settings.hiddenFolders.desc':
@@ -733,6 +736,7 @@ export const ca: Messages = {
   'ai.error.tooLong': 'El text és massa llarg per a la IA (màxim {max} caràcters)',
   'ai.error.instructionTooLong': 'La instrucció és massa llarga',
   'ai.error.rateLimited': 'Massa peticions a la IA. Espera un moment',
+  'ai.error.forbiddenUrl': 'Adreça de xarxa del proveïdor no permesa',
 
   'aiSettings.intro': "Proveïdors d'IA per editar notes (Ctrl/Cmd+K). Serveix qualsevol API compatible amb OpenAI ({endpoint}): DeepSeek, Gemini, OpenAI, OpenRouter, Ollama... Sense proveïdors, la funció queda amagada.",
   'aiSettings.providers': 'Proveïdors',
@@ -746,6 +750,7 @@ export const ca: Messages = {
   'aiSettings.key.none': 'Sense clau desada (no cal per a Ollama en local).',
   'aiSettings.key.fromEnv': "S'utilitza la variable d'entorn {env}, que té prioritat sobre la clau desada.",
   'aiSettings.key.willForget': "La clau desada s'esborrarà en desar.",
+  'aiSettings.key.originChanged': "Ha canviat l'URL base: per seguretat, la clau anterior no es reutilitzarà; torna-la a escriure si cal.",
   'aiSettings.key.unreadable': 'La clau desada no es pot desxifrar (ha canviat la clau de xifratge): torna-la a escriure.',
   'aiSettings.edit': 'Edita',
   'aiSettings.keyShort.saved': 'clau desada',
@@ -772,6 +777,7 @@ export const ca: Messages = {
   'aiSettings.actionProvider': 'Proveïdor',
   'aiSettings.actionProvider.default': 'El triat a la barra',
   'aiSettings.addAction': 'Afegeix una acció',
+  'aiSettings.passwordHint': "Confirma la contrasenya actual per utilitzar variables d'entorn o URLs locals/HTTP.",
   'aiSettings.encryption.env': 'Els secrets (claus d’IA i token de GitHub) es desen xifrats (AES-256-GCM) amb la clau de SECRETS_KEY.',
   'aiSettings.encryption.file': "Els secrets (claus d’IA i token de GitHub) es desen xifrats (AES-256-GCM) amb la clau de {file}. Perquè una còpia de data/ no basti per llegir-los, defineix {env} a l'entorn del servidor (64 caràcters hexadecimals) i torna a escriure les claus d’IA i el token de GitHub.",
 
