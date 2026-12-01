@@ -3699,6 +3699,10 @@ button.note-info-item {
   font-size: 13px;
 }
 
+.settings-nav-group + .settings-nav-group {
+  margin-top: 14px;
+}
+
 .settings-nav-title {
   padding: 4px 10px;
   margin-bottom: 4px;
@@ -3752,6 +3756,24 @@ button.note-info-item {
 
 .setting-item:last-child {
   border-bottom: none;
+}
+
+.setting-item-match {
+  background-color: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  box-shadow:
+    -10px 0 0 color-mix(in srgb, var(--interactive-accent) 12%, transparent),
+    10px 0 0 color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  border-radius: 4px;
+}
+
+.setting-stack {
+  padding-bottom: 14px;
+}
+
+.setting-stack-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 /* Los botones de una fila no se encogen ni parten el texto en varias líneas: cuando la
