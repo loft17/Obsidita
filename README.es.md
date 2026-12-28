@@ -83,6 +83,7 @@ Tus notas se quedan en tu servidor, protegidas con contraseña, sesiones revocab
 ### ✍️ Escribe como en Obsidian
 - Editor **CodeMirror 6** con **vista previa en vivo** (incluidas tablas) o **modo fuente**.
 - **Modo lectura** con resaltado de sintaxis y **diagramas Mermaid**.
+- **Resaltado de colores** con 🔴, 🟠, 🟡, 🟢, 🔵 o 🟣 al inicio, por ejemplo `==🔴resaltado rojo==`.
 - **Autoguardado** mientras escribes, y `Ctrl+S` para forzarlo.
 - Si la nota cambia en otro dispositivo, se recarga sola; si tenías cambios sin guardar, eliges qué versión conservar.
 - **Propiedades** (frontmatter YAML) editables, con `tags` y `aliases` como listas.

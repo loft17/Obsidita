@@ -1,5 +1,6 @@
 // Configura markdown-it con la sintaxis de Obsidian ([[enlaces]], ![[incrustaciones]],
 // ==resaltado==, #etiquetas, casillas, callouts, Mermaid) y soporte opcional de HTML sanitizado
+import { highlightColor } from './highlightColors';
 import markdownIt from 'markdown-it';
 import { parseNote } from './frontmatter';
 import { attachmentUrl, isImage, parseSize } from './attachments';
@@ -270,9 +271,11 @@ function createMarkdown(html: boolean, breaks = true) {
     const end = state.src.indexOf('==', start + 2);
     if (end < 0 || end === start + 2 || end + 2 > state.posMax) return false;
     if (!silent) {
-      state.push('mark_open', 'mark', 1);
+      const color = highlightColor(state.src.slice(start + 2, start + 4), end - start - 2);
+      const mark = state.push('mark_open', 'mark', 1);
+      if (color) mark.attrSet('class', 'highlight-' + color);
       const max = state.posMax;
-      state.pos = start + 2;
+      state.pos = start + (color ? 4 : 2);
       state.posMax = end;
       state.md.inline.tokenize(state);
       state.posMax = max;

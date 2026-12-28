@@ -83,6 +83,7 @@ Your notes stay on your server, protected by a password, revocable sessions and 
 ### ✍️ Write like in Obsidian
 - **CodeMirror 6** editor with **live preview** (tables included) or **source mode**.
 - **Reading mode** with syntax highlighting and **Mermaid diagrams**.
+- **Colored highlights** with 🔴, 🟠, 🟡, 🟢, 🔵 or 🟣 at the start, e.g. `==🔴red highlight==`.
 - **Autosave** as you type, plus `Ctrl+S` to force it.
 - If a note changes on another device, it reloads by itself; if you had unsaved changes, you choose which version to keep.
 - Editable **properties** (YAML frontmatter), with `tags` and `aliases` as lists.

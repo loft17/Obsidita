@@ -4,7 +4,8 @@
 import { syntaxTree, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import { Tag, tags } from '@lezer/highlight';
+import { highlightColor } from './highlightColors';
+import { tags } from '@lezer/highlight';
 import type { MarkdownConfig } from '@lezer/markdown';
 import { liveTables } from './liveTables';
 import { notePath } from './notePath';
@@ -23,12 +24,11 @@ export { notePath };
 export const refreshHtml = StateEffect.define<null>();
 
 // ==resaltado== no forma parte de GFM: se define igual que el tachado de @lezer/markdown
-const highlightTag = Tag.define();
 const HighlightDelim = { resolve: 'Highlight', mark: 'HighlightMark' };
 
 export const HighlightSyntax: MarkdownConfig = {
   defineNodes: [
-    { name: 'Highlight', style: { 'Highlight/...': highlightTag } },
+    { name: 'Highlight' },
     { name: 'HighlightMark', style: tags.processingInstruction },
   ],
   parseInline: [
@@ -52,7 +52,6 @@ const markdownHighlight = HighlightStyle.define([
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through', color: 'var(--text-muted)' },
-  { tag: highlightTag, backgroundColor: 'rgba(255, 208, 0, 0.35)', borderRadius: '2px' },
   { tag: [tags.link, tags.url], color: 'var(--interactive-accent)' },
   { tag: tags.monospace, fontFamily: 'var(--font-monospace)', fontSize: '0.92em' },
   { tag: tags.quote, color: 'var(--text-muted)' },
@@ -452,6 +451,14 @@ function build(view: EditorView, images: Range<Decoration>[] = []): DecorationSe
           return;
         }
         switch (node.name) {
+          case 'Highlight': {
+            const start = node.from + 2;
+            const color = highlightColor(doc.sliceString(start, start + 2), node.to - start - 2);
+            const cls = color ? 'cm-lp-highlight highlight-' + color : 'cm-lp-highlight';
+            add(Decoration.mark({ class: cls }), node.from, node.to);
+            if (color && !isActive(node.from)) add(hide, start, start + 2);
+            return;
+          }
           case 'Blockquote':
             eachLine(node.from, node.to, 'cm-lp-quote');
             return;

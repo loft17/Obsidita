@@ -2520,10 +2520,21 @@ button.note-info-item {
   text-align: center;
 }
 
+.highlight-red { --note-highlight: #ef444466; }
+.highlight-orange { --note-highlight: #f9731666; }
+.highlight-yellow { --note-highlight: #ffd00059; }
+.highlight-green { --note-highlight: #22c55e66; }
+.highlight-blue { --note-highlight: #3b82f666; }
+.highlight-purple { --note-highlight: #a855f766; }
+
+.cm-lp-highlight,
 .reading-view mark {
-  background-color: rgba(255, 208, 0, 0.35);
-  color: inherit;
+  background-color: var(--note-highlight, rgba(255, 208, 0, 0.35));
   border-radius: 2px;
+}
+
+.reading-view mark {
+  color: inherit;
   padding: 0 1px;
 }
 
