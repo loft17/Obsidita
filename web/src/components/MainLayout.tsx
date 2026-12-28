@@ -6,7 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { useStore, DEFAULT_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH } from '../store';
+import { useStore, DEFAULT_SITE_TITLE, DEFAULT_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH } from '../store';
 import Ribbon, { SidebarFooter } from './Ribbon';
 import FileExplorer from './FileExplorer';
 import SearchPanel from './SearchPanel';
@@ -135,6 +135,8 @@ export default function MainLayout() {
   const imageAlignment = useStore((s) => s.imageAlignment);
   const editMode = useStore((s) => s.editMode);
   const setEditMode = useStore((s) => s.setEditMode);
+  const siteTitle = useStore((s) => s.siteTitle);
+  const showSidebarView = useStore((s) => s.showSidebarView);
   const sidebarOpen = useStore((s) => s.sidebarOpen);
   const sidebarView = useStore((s) => s.sidebarView);
   const sidebarWidth = useStore((s) => s.sidebarWidth);
@@ -243,7 +245,7 @@ export default function MainLayout() {
               <button className="icon-btn" title={t('sidebar.toggle')} onClick={toggleSidebar}>
                 <IconSidebar />
               </button>
-              <div className="mobile-header-title">{activeTab ? noteTitle(activeTab) : ''}</div>
+              <div className="mobile-header-title">{activeTab ? noteTitle(activeTab) : siteTitle || DEFAULT_SITE_TITLE}</div>
               <button className="icon-btn" title={t('quickOpen.title')} onClick={() => setQuickOpen(true)}>
                 <IconSearch />
               </button>
@@ -312,6 +314,16 @@ export default function MainLayout() {
                   onContentChange={setFileContent}
                 />
               )
+            ) : mobile ? (
+              <div className="mobile-start">
+                <p>{t('main.empty')}</p>
+                <button onClick={() => setQuickOpen(true)}>
+                  <IconSearch /> {t('quickOpen.title')}
+                </button>
+                <button className="mobile-files" onClick={() => showSidebarView('files')}>
+                  <IconSidebar /> {t('sidebar.files')}
+                </button>
+              </div>
             ) : (
               <div
                 style={{

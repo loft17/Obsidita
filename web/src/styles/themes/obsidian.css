@@ -4142,16 +4142,64 @@ button.note-info-item {
     font-size: 16px;
   }
 
+  .mobile-start {
+    margin: auto;
+    width: min(280px, 85%);
+    display: grid;
+    gap: 12px;
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  .mobile-start p {
+    margin-bottom: 8px;
+    font-size: 16px;
+  }
+
+  .mobile-start button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 48px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .mobile-start .mobile-files {
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+    color: var(--text-normal);
+  }
+
+  .mobile-header {
+    padding-bottom: 2px;
+    padding-top: max(2px, env(safe-area-inset-top));
+  }
+
   /* Botones a tamaño de dedo */
   .mobile-header .icon-btn,
   .sidebar-toolbar .icon-btn {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
+    color: var(--text-muted);
   }
 
   .sidebar-footer .icon-btn {
-    width: 36px;
-    height: 40px;
+    width: 100%;
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  .sidebar-footer .icon-btn.active {
+    background: rgba(var(--interactive-accent-rgb), 0.16);
+  }
+
+  .sidebar-footer .icon-btn svg,
+  .sidebar-toolbar .icon-btn svg {
+    width: 19px;
+    height: 19px;
   }
 
   /* Barra lateral como panel deslizante sobre la nota */
@@ -4177,7 +4225,10 @@ button.note-info-item {
   }
 
   .sidebar-footer {
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 8px;
   }
 
   .sidebar-footer-spacer {
@@ -4185,7 +4236,7 @@ button.note-info-item {
   }
 
   .tree-item {
-    min-height: 40px;
+    min-height: 46px;
     font-size: 15px;
     /* Sin el menú de "copiar enlace" de iOS: la pulsación larga abre el menú contextual */
     -webkit-touch-callout: none;
@@ -4212,10 +4263,32 @@ button.note-info-item {
 
   .tab {
     max-width: 160px;
+    font-size: 14px;
+    padding: 0 0 0 12px;
+    gap: 2px;
+    color: var(--text-muted);
+  }
+
+  .tab-close {
+    flex: none;
+    width: 40px;
+    height: 40px;
   }
 
   .tab-new {
     display: none;
+  }
+
+  .editor-properties {
+    padding-inline: 16px;
+  }
+
+  .properties {
+    margin-bottom: 8px;
+  }
+
+  .property-add {
+    min-height: 40px;
   }
 
   /* Nota a todo el ancho */
@@ -4255,8 +4328,8 @@ button.note-info-item {
 
   .toolbar-btn {
     flex: none;
-    min-width: 38px;
-    height: 36px;
+    min-width: 44px;
+    height: 42px;
   }
 
   .toolbar-sep {
@@ -4318,7 +4391,17 @@ button.note-info-item {
     padding: 10px 16px;
   }
 
+  .auth-form input,
+  .auth-form select,
+  .auth-form button[type="submit"] {
+    min-height: 46px;
+    border-radius: 9px;
+    font-size: 16px;
+  }
+
   .auth-screen {
+    overflow-y: auto;
+    align-items: safe center;
     padding: 16px;
   }
 
