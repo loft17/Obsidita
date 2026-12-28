@@ -55,7 +55,7 @@ npm --version
 
 ---
 
-### Error: "npm install falla con memoria insuficiente"
+### Error: "npm ci --include=dev falla con memoria insuficiente"
 
 **Mensaje:**
 ```
@@ -76,11 +76,11 @@ sudo mkswap /swapfile
 sudo swapon /swapfile
 
 # 2. Instalar con menos heap memory
-NODE_OPTIONS="--max-old-space-size=512" npm install
+NODE_OPTIONS="--max-old-space-size=512" npm ci --include=dev
 
 # 3. Si aún falla, limpiar caché y reintentar
 npm cache clean --force
-NODE_OPTIONS="--max-old-space-size=512" npm install --omit=dev
+NODE_OPTIONS="--max-old-space-size=512" npm ci --include=dev
 
 # 4. Verificar
 npm list --depth=0
@@ -108,12 +108,11 @@ Cannot find module '@vitejs/plugin-react'
 **Solución:**
 
 ```bash
-# 1. Asegurar que npm install completó
+# 1. Asegurar que npm ci --include=dev completó
 npm list | head -20  # Ver primeras dependencias
 
 # 2. Limpiar y reinstalar
-rm -rf node_modules package-lock.json
-NODE_OPTIONS="--max-old-space-size=1024" npm install
+NODE_OPTIONS="--max-old-space-size=1024" npm ci --include=dev
 
 # 3. Compilar frontend
 NODE_OPTIONS="--max-old-space-size=1024" npm run web:build
@@ -970,11 +969,11 @@ Module not found: '@codemirror/view'
 ```bash
 # 1. Reinstalar dependencias
 cd /opt/obsidita
-sudo -u obsidita npm install --omit=dev
+sudo -u obsidita npm ci --include=dev
 
-# 2. Si aún falla, limpiar todo
-sudo -u obsidita rm -rf node_modules package-lock.json
-sudo -u obsidita npm install --omit=dev
+# 2. Si aún falla, verificar la caché y reintentar
+sudo -u obsidita npm cache verify
+sudo -u obsidita npm ci --include=dev
 
 # 3. Verificar
 node server/index.js --version

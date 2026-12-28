@@ -22,6 +22,7 @@ web/src/fonts/
 # --- Dependencias y builds ---
 node_modules/
 web/node_modules/
+/web/package-lock.json
 dist/
 web/dist/
 
@@ -29,7 +30,6 @@ web/dist/
 logs/
 *.log
 npm-debug.log*
-package-lock.json
 
 # --- Editor / sistema ---
 .vscode/

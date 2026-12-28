@@ -18,7 +18,7 @@ import {
   verifyEnrollmentCode,
 } from '../otp.js';
 import * as limits from '../limits.js';
-import { loadZipArchive, ZIP_LEVEL } from '../lazy.js';
+import { createZipArchive } from '../lazy.js';
 import { getUpdateStatus } from '../updates.js';
 import { DEFAULT_UPLOAD_EXTENSIONS, parseUploadExtensions, uploadExtensions } from '../uploads.js';
 import { writeFileAtomic, backupData, updateConfig } from '../dataFiles.js';
@@ -645,7 +645,6 @@ export default (dataDir, getConfig, limiter, sessions) => {
     }
 
     try {
-      const ZipArchive = await loadZipArchive();
       const vaultPath = cfg.vaultPath;
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
       const filename = `vault-${timestamp}.zip`;
@@ -653,7 +652,7 @@ export default (dataDir, getConfig, limiter, sessions) => {
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
-      const archive = new ZipArchive({ zlib: { level: ZIP_LEVEL } });
+      const archive = await createZipArchive();
 
       archive.on('error', (err) => {
         log.error('Archiver error:', err);

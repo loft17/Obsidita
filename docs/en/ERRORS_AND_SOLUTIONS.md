@@ -55,7 +55,7 @@ npm --version
 
 ---
 
-### Error: "npm install fails with insufficient memory"
+### Error: "npm ci --include=dev fails with insufficient memory"
 
 **Message:**
 ```
@@ -76,11 +76,11 @@ sudo mkswap /swapfile
 sudo swapon /swapfile
 
 # 2. Install with less heap memory
-NODE_OPTIONS="--max-old-space-size=512" npm install
+NODE_OPTIONS="--max-old-space-size=512" npm ci --include=dev
 
 # 3. If still fails, clean cache and retry
 npm cache clean --force
-NODE_OPTIONS="--max-old-space-size=512" npm install --omit=dev
+NODE_OPTIONS="--max-old-space-size=512" npm ci --include=dev
 
 # 4. Verify
 npm list --depth=0
@@ -108,12 +108,11 @@ Cannot find module '@vitejs/plugin-react'
 **Solution:**
 
 ```bash
-# 1. Ensure npm install completed
+# 1. Ensure npm ci --include=dev completed
 npm list | head -20  # See first dependencies
 
 # 2. Clean and reinstall
-rm -rf node_modules package-lock.json
-NODE_OPTIONS="--max-old-space-size=1024" npm install
+NODE_OPTIONS="--max-old-space-size=1024" npm ci --include=dev
 
 # 3. Compile frontend
 NODE_OPTIONS="--max-old-space-size=1024" npm run web:build

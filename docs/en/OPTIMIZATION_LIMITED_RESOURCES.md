@@ -81,7 +81,7 @@ sudo sysctl -p
 
 ```bash
 # To install dependencies
-NODE_OPTIONS="--max-old-space-size=512" npm install
+NODE_OPTIONS="--max-old-space-size=512" npm ci --include=dev
 
 # To compile frontend (if you have > 1 GB RAM)
 NODE_OPTIONS="--max-old-space-size=1024" npm run web:build
@@ -166,8 +166,9 @@ SEARCH_MAX_QUERY_LENGTH=150
 ### Install only what's needed
 
 ```bash
-# Install ONLY production dependencies
-npm ci --only=production
+# Build with Vite before removing development dependencies
+npm ci --include=dev
+npm prune --omit=dev
 
 # Clean npm cache
 npm cache clean --force
@@ -215,7 +216,7 @@ git clone https://github.com/your-user/Obsidian-Web.git
 cd Obsidian-Web
 
 # 2. Install dependencies and compile
-npm install
+npm ci --include=dev
 npm run web:build
 
 # 3. Compress only what's needed

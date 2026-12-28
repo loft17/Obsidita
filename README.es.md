@@ -36,7 +36,7 @@ Tus notas se quedan en tu servidor, protegidas con contraseña, sesiones revocab
 </p>
 
 > [!TIP]
-> **¿Prisa?** `git clone` → `npm install` → `npm start` → abre `http://localhost:3000` y pega el token que aparece en la consola. [Ver instalación ↓](#-instalación)
+> **¿Prisa?** `git clone` → `npm ci --include=dev` → `npm start` → abre `http://localhost:3000` y pega el token que aparece en la consola. [Ver instalación ↓](#-instalación)
 
 ---
 
@@ -143,7 +143,7 @@ Tus notas se quedan en tu servidor, protegidas con contraseña, sesiones revocab
 ```bash
 git clone https://github.com/loft17/Obsidita.git
 cd Obsidita
-npm install
+npm ci --include=dev
 npm start
 ```
 

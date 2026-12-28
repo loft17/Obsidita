@@ -8,7 +8,7 @@ import { remapLinks } from '../shortLinks.js';
 import { publicError, scriptHash } from '../security.js';
 import { MAX_UPLOAD_MB } from '../limits.js';
 import { isUploadable } from '../uploads.js';
-import { loadZipArchive, ZIP_LEVEL } from '../lazy.js';
+import { createZipArchive } from '../lazy.js';
 import { renderPrintMarkdown } from '../printMarkdown.js';
 import { createLogger } from '../logger.js';
 const log = createLogger('Files');
@@ -253,7 +253,6 @@ export default (dataDir, getConfig) => {
 
   // Descargar carpeta como ZIP
   router.get('/download-folder/:folderPath', withVault(async (cfg, req, res) => {
-    const ZipArchive = await loadZipArchive();
     const folderPath = req.params.folderPath;
     const fullPath = vault.resolveFile(cfg.vaultPath, folderPath);
     const stat = statSync(fullPath);
@@ -270,7 +269,7 @@ export default (dataDir, getConfig) => {
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
-    const archive = new ZipArchive({ zlib: { level: ZIP_LEVEL } });
+    const archive = await createZipArchive();
 
     archive.on('error', (err) => {
       log.error('Archiver error:', err);

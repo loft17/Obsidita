@@ -112,7 +112,7 @@ cd obsidita
 
 ```bash
 # Instalar todas las dependencias
-npm install
+npm ci --include=dev
 
 # Compilar la interfaz web
 npm run web:build
@@ -192,7 +192,7 @@ sudo chmod 750 /srv/vaults
 # Como usuario root o con sudo
 sudo -u obsidita git clone https://github.com/tu-usuario/Obsidian-Web.git /opt/obsidita
 cd /opt/obsidita
-sudo -u obsidita npm install
+sudo -u obsidita npm ci --include=dev
 sudo -u obsidita npm run web:build
 ```
 
@@ -1009,7 +1009,7 @@ cd /opt/obsidita
 sudo -u obsidita git pull origin main
 
 # Instalar dependencias nuevas (si las hay)
-sudo -u obsidita npm install
+sudo -u obsidita npm ci --include=dev
 
 # Compilar frontend
 sudo -u obsidita npm run web:build
@@ -1033,7 +1033,7 @@ git log --oneline -5
 sudo -u obsidita git checkout <commit-hash>
 
 # Reinstalar
-sudo -u obsidita npm install
+sudo -u obsidita npm ci --include=dev
 sudo -u obsidita npm run web:build
 
 # Reiniciar

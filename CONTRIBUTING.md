@@ -23,9 +23,11 @@ Guía corta para levantar el proyecto en local, comprobar que un cambio funciona
 ```bash
 git clone https://github.com/loft17/Obsidita.git
 cd Obsidita
-npm install          # instala todo y, por el postinstall, compila la web (web/dist)
+npm ci --include=dev          # instala todo y, por el postinstall, compila la web (web/dist)
 cp .env.example .env # opcional: los valores por defecto sirven para desarrollar
 ```
+
+Usa `npm ci --include=dev` para instalar las versiones de `package-lock.json`. Para añadir o actualizar dependencias, usa `npm install <paquete>@<versión>` y guarda los cambios de `package.json` y `package-lock.json` en el mismo commit.
 
 Para desarrollar, quita del `.env` la línea `NODE_ENV=production` o pon `LOG_LEVEL=debug`: así verás los logs `info` y `debug`.
 
@@ -134,11 +136,11 @@ Nunca como root: el servidor avisa al arrancar si lo detecta.
 ### 2. Dependencias y build
 
 ```bash
-sudo -u obsidita npm install
+sudo -u obsidita npm ci --include=dev
 ```
 
 - **No uses `npm install --omit=dev`**: el `postinstall` compila la web con Vite, que es una dependencia de desarrollo, y el build fallaría.
-- En máquinas con poca RAM: `NODE_OPTIONS=--max-old-space-size=512 npm install` (ver [OPTIMIZACION_RECURSOS_LIMITADOS.md](docs/es/OPTIMIZACION_RECURSOS_LIMITADOS.md)).
+- En máquinas con poca RAM: `NODE_OPTIONS=--max-old-space-size=512 npm ci --include=dev` (ver [OPTIMIZACION_RECURSOS_LIMITADOS.md](docs/es/OPTIMIZACION_RECURSOS_LIMITADOS.md)).
 
 ### 3. Configuración
 
@@ -203,12 +205,12 @@ Después abre la web por HTTPS y completa el setup.
 tar -czf ~/obsidita-data-$(date +%F).tar.gz -C /opt/obsidita/app data .env   # copia de seguridad
 cd /opt/obsidita/app
 sudo -u obsidita git fetch && sudo -u obsidita git checkout <nueva-versión>
-sudo -u obsidita npm install
+sudo -u obsidita npm ci --include=dev
 sudo systemctl restart obsidita
 curl -fsS http://127.0.0.1:3000/healthz
 ```
 
-Para volver atrás: `git checkout <versión-anterior>`, `npm install` y reiniciar. Si la versión nueva llegó a tocar `data/`, restaura también la copia de seguridad.
+Para volver atrás, ejecuta `git checkout <versión-anterior>`, instala con `npm ci --include=dev` y reinicia. Si la versión antigua carece de `package-lock.json`, usa `npm install`. Si la versión nueva llegó a tocar `data/`, restaura también la copia de seguridad.
 
 ---
 

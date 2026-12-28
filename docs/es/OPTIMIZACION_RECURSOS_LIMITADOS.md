@@ -81,7 +81,7 @@ sudo sysctl -p
 
 ```bash
 # Para instalar dependencias
-NODE_OPTIONS="--max-old-space-size=512" npm install
+NODE_OPTIONS="--max-old-space-size=512" npm ci --include=dev
 
 # Para compilar el frontend (si tienes más de 1 GB de RAM)
 NODE_OPTIONS="--max-old-space-size=1024" npm run web:build
@@ -166,8 +166,9 @@ SEARCH_MAX_QUERY_LENGTH=150
 ### Instalar solo lo necesario
 
 ```bash
-# Instalar SOLO dependencias de producción
-npm ci --only=production
+# Compilar con Vite y retirar después las dependencias de desarrollo
+npm ci --include=dev
+npm prune --omit=dev
 
 # Limpiar cache de npm
 npm cache clean --force
@@ -215,7 +216,7 @@ git clone https://github.com/tu-usuario/Obsidian-Web.git
 cd Obsidian-Web
 
 # 2. Instalar dependencias y compilar
-npm install
+npm ci --include=dev
 npm run web:build
 
 # 3. Comprime solo lo necesario

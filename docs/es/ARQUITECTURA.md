@@ -91,13 +91,13 @@
 
 Esto significa que:
 - `npm install --omit=dev` **NO** funcionará correctamente
-- Debes hacer `npm install` (incluyendo devDependencies) también en producción
+- Debes hacer `npm ci --include=dev` (incluyendo devDependencies) también en producción
 - El directorio `web/` tiene su propio `package.json` pero las dependencias se resuelven desde la raíz
 - El script `postinstall` automáticamente ejecuta `npm run web:build` después de instalar
 
 Flujo en instalación:
 ```bash
-npm install
+npm ci --include=dev
   ↓
 npm run postinstall
   ↓
@@ -1046,7 +1046,7 @@ git clone <repo>
 cd Obsidian-Web
 
 # Instalar dependencias
-npm install
+npm ci --include=dev
 
 # Configurar variables de entorno
 cp .env.example .env

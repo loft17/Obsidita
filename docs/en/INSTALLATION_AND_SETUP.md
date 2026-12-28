@@ -112,7 +112,7 @@ cd obsidita
 
 ```bash
 # Install all dependencies
-npm install
+npm ci --include=dev
 
 # Compile web interface
 npm run web:build
@@ -192,7 +192,7 @@ sudo chmod 750 /srv/vaults
 # As root or with sudo
 sudo -u obsidita git clone https://github.com/your-user/Obsidian-Web.git /opt/obsidita
 cd /opt/obsidita
-sudo -u obsidita npm install
+sudo -u obsidita npm ci --include=dev
 sudo -u obsidita npm run web:build
 ```
 
@@ -772,7 +772,7 @@ cd /opt/obsidita
 sudo -u obsidita git pull origin main
 
 # Install new dependencies
-sudo -u obsidita npm install
+sudo -u obsidita npm ci --include=dev
 
 # Compile frontend
 sudo -u obsidita npm run web:build

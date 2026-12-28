@@ -81,10 +81,10 @@ fi
 echo "📚 Instalando dependencias (esto puede tardar)..."
 cd $APP_DIR
 
-# Para npm install
+# Para npm ci --include=dev
 export NODE_OPTIONS="--max-old-space-size=512"
 
-sudo -u $USER npm install --omit=dev 2>&1 | tail -20
+sudo -u $USER npm ci --include=dev 2>&1 | tail -20
 
 echo "🏗️  Compilando frontend..."
 sudo -u $USER npm run web:build 2>&1 | tail -20
@@ -416,7 +416,7 @@ sudo -u obsidita git pull origin main
 # Instalar
 echo "📚 Instalando dependencias..."
 export NODE_OPTIONS="--max-old-space-size=512"
-sudo -u obsidita npm install --omit=dev
+sudo -u obsidita npm ci --include=dev
 
 # Compilar
 echo "🏗️  Compilando frontend..."
