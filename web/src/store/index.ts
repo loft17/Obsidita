@@ -16,7 +16,7 @@ export const useStore = create<AppStore>()((...a) => ({
   ...createBookmarksSlice(...a),
 }));
 
-export type { Theme, FontKind, Fonts, ImageFormat, ListTextTone } from './prefs';
+export type { Theme, FontKind, Fonts, ImageAlignment, ImageFormat, ListTextTone } from './prefs';
 export {
   DEFAULT_FONT_SIZE,
   MIN_FONT_SIZE,

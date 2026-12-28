@@ -547,6 +547,11 @@ export const es = {
   'settings.youtubeEmbeds': "Vídeos de YouTube",
   'settings.youtubeEmbeds.desc': "Reproduce los vídeos escritos como ![[youtube:ID]] dentro de la nota. Al cargarlos, YouTube ve tu IP. Afecta a todos los dispositivos.",
   'settings.attachments': 'Ubicación predeterminada para los archivos adjuntos nuevos',
+  'settings.imageAlignment': 'Alineación de imágenes',
+  'settings.imageAlignment.desc': 'Alinea las imágenes de las notas en los modos de lectura y edición.',
+  'settings.imageAlignment.left': 'Izquierda',
+  'settings.imageAlignment.center': 'Centrada',
+  'settings.imageAlignment.right': 'Derecha',
   'settings.imageFormat': 'Convertir imágenes pegadas',
   'settings.imageFormat.desc':
     'Convierte las imágenes que se pegan, arrastran o insertan en una nota (capturas PNG, fotos...) a un formato más ligero. Si la conversión ocupa más que el original, se sube el original.',

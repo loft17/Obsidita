@@ -132,6 +132,7 @@ export default function MainLayout() {
   useEffect(() => {
     openShortLinkFromUrl();
   }, []);
+  const imageAlignment = useStore((s) => s.imageAlignment);
   const editMode = useStore((s) => s.editMode);
   const setEditMode = useStore((s) => s.setEditMode);
   const sidebarOpen = useStore((s) => s.sidebarOpen);
@@ -282,7 +283,7 @@ export default function MainLayout() {
               </div>
             </div>
           )}
-          <div className="editor-wrapper">
+          <div className="editor-wrapper" data-image-alignment={imageAlignment}>
             {loading ? (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
                 {t('common.loading')}

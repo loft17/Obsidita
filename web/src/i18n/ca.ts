@@ -549,6 +549,11 @@ export const ca: Messages = {
   'settings.youtubeEmbeds': "Vídeos de YouTube",
   'settings.youtubeEmbeds.desc': "Reprodueix els vídeos escrits com ![[youtube:ID]] dins la nota. En carregar-los, YouTube veu la teva IP. Afecta tots els dispositivos.",
   'settings.attachments': 'Ubicació predeterminada dels fitxers adjunts nous',
+  'settings.imageAlignment': 'Alineació de les imatges',
+  'settings.imageAlignment.desc': 'Alinea les imatges de les notes en els modes de lectura i edició.',
+  'settings.imageAlignment.left': 'Esquerra',
+  'settings.imageAlignment.center': 'Centrada',
+  'settings.imageAlignment.right': 'Dreta',
   'settings.imageFormat': 'Convertir imatges enganxades',
   'settings.imageFormat.desc':
     "Converteix les imatges que s'enganxen, s'arrosseguen o s'insereixen en una nota (captures PNG, fotos...) a un format més lleuger. Si la conversió ocupa més que l'original, es puja l'original.",

@@ -23,6 +23,7 @@ export const MAX_LINE_WIDTH = 1200;
 // Fuentes de la interfaz, del texto de las notas y monoespaciada (código). Vacío = la predeterminada;
 // se aplican con las variables CSS --font-interface, --font-text y --font-monospace
 // Formato al que se convierten las imágenes pegadas o arrastradas al editor ('original' = sin convertir)
+export type ImageAlignment = 'left' | 'center' | 'right';
 export type ImageFormat = 'original' | 'webp' | 'jpg';
 export const DEFAULT_IMAGE_QUALITY = 80;
 const clampQuality = (q: number) => Math.min(100, Math.max(10, Math.round(q)));
@@ -89,6 +90,8 @@ export interface PrefsSlice {
   // Al entrar, volver a abrir las pestañas que estaban abiertas (ver session.ts)
   restoreTabs: boolean;
   setRestoreTabs: (enabled: boolean) => void;
+  imageAlignment: ImageAlignment;
+  setImageAlignment: (alignment: ImageAlignment) => void;
   imageFormat: ImageFormat;
   setImageFormat: (format: ImageFormat) => void;
   imageQuality: number;
@@ -148,6 +151,7 @@ const KEYS = {
   pdfViewer: synced('pdfViewer'),
   renderHtml: synced('renderHtml'),
   restoreTabs: synced('restoreTabs'),
+  imageAlignment: synced('imageAlignment'),
   imageFormat: synced('imageFormat'),
   imageQuality: synced('imageQuality'),
   tableNumberColumns: synced('tableNumberColumns'),
@@ -210,6 +214,11 @@ const applyFont = (kind: FontKind, name: string) => {
 const applyReadableLineLength = (enabled: boolean, width: number) => {
   document.documentElement.style.setProperty('--line-width', enabled ? `${width}px` : 'none');
   refreshWideTables();
+};
+
+const readImageAlignment = (): ImageAlignment => {
+  const value = readString(KEYS.imageAlignment);
+  return value === 'center' || value === 'right' ? value : 'left';
 };
 
 const readImageFormat = (): ImageFormat => {
@@ -279,6 +288,7 @@ const readPrefs = () => ({
   pdfViewer: readBool(KEYS.pdfViewer, false),
   renderHtml: readBool(KEYS.renderHtml, false),
   restoreTabs: readBool(KEYS.restoreTabs, false),
+  imageAlignment: readImageAlignment(),
   imageFormat: readImageFormat(),
   imageQuality: readNumber(KEYS.imageQuality, DEFAULT_IMAGE_QUALITY, clampQuality),
   tableNumberColumns: readString(KEYS.tableNumberColumns),
@@ -468,6 +478,10 @@ export const createPrefsSlice: StateCreator<AppStore, [], [], PrefsSlice> = (set
     setPdfViewer: boolPref('pdfViewer', KEYS.pdfViewer),
     setRenderHtml: boolPref('renderHtml', KEYS.renderHtml),
     setRestoreTabs: boolPref('restoreTabs', KEYS.restoreTabs),
+    setImageAlignment: (alignment) => {
+      save(KEYS.imageAlignment, alignment === 'left' ? null : alignment);
+      set({ imageAlignment: alignment });
+    },
     setImageFormat: (format) => {
       save(KEYS.imageFormat, format === 'original' ? null : format);
       set({ imageFormat: format });

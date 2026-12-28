@@ -546,6 +546,11 @@ export const en: Messages = {
   'settings.youtubeEmbeds': "YouTube videos",
   'settings.youtubeEmbeds.desc': "Plays the videos written as ![[youtube:ID]] inside the note. YouTube sees your IP when they load. Affects all devices.",
   'settings.attachments': 'Default location for new attachments',
+  'settings.imageAlignment': 'Image alignment',
+  'settings.imageAlignment.desc': 'Align images in notes in both reading and editing modes.',
+  'settings.imageAlignment.left': 'Left',
+  'settings.imageAlignment.center': 'Center',
+  'settings.imageAlignment.right': 'Right',
   'settings.imageFormat': 'Convert pasted images',
   'settings.imageFormat.desc':
     'Converts images pasted, dropped or inserted into a note (PNG screenshots, photos...) to a lighter format. If the converted file is larger, the original is uploaded.',

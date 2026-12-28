@@ -124,13 +124,18 @@ function startResize(e: PointerEvent, figure: HTMLElement, img: HTMLImageElement
   const handle = e.currentTarget as HTMLElement;
   handle.setPointerCapture(e.pointerId);
   const startX = e.clientX;
+  const alignment = figure.matches('.is-note')
+    ? figure.closest<HTMLElement>('[data-image-alignment]')?.dataset.imageAlignment
+    : 'left';
+  // Centrada crece por ambos lados. A la derecha se arrastra el borde izquierdo.
+  const scale = alignment === 'center' ? 2 : alignment === 'right' ? -1 : 1;
   const startW = img.getBoundingClientRect().width;
   const maxW = Math.max(startW, opts.maxWidth(startW));
   img.removeAttribute('height');
   figure.classList.add('is-resizing');
   let width = Math.round(startW);
   const move = (ev: PointerEvent) => {
-    width = Math.round(Math.max(24, Math.min(maxW, startW + ev.clientX - startX)));
+    width = Math.round(Math.max(24, Math.min(maxW, startW + (ev.clientX - startX) * scale)));
     img.width = width;
     opts.onMove?.();
   };
@@ -209,6 +214,13 @@ export function enhanceReadingImages(root: HTMLElement) {
     const tools = document.createElement('span');
     tools.className = 'cm-lp-image-tools';
     tools.append(imageBtn('is-zoom', ICON_ZOOM, t('image.zoom'), () => openImageZoom(img.src, img.alt)));
+    // No separar del texto las imágenes en línea ni alterar las celdas de las tablas.
+    const atBreak = (node: ChildNode | null) => !node || node.nodeName === 'BR';
+    let prev = img.previousSibling;
+    let next = img.nextSibling;
+    while (prev?.nodeType === Node.TEXT_NODE && !prev.textContent?.trim()) prev = prev.previousSibling;
+    while (next?.nodeType === Node.TEXT_NODE && !next.textContent?.trim()) next = next.nextSibling;
+    if (!img.closest('table') && atBreak(prev) && atBreak(next)) figure.classList.add('is-standalone');
     img.replaceWith(figure);
     figure.append(img, tools);
     img.addEventListener(

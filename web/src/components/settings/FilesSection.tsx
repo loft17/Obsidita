@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { DEFAULT_IMAGE_QUALITY, useStore, type ImageFormat } from '../../store';
+import { DEFAULT_IMAGE_QUALITY, useStore, type ImageAlignment, type ImageFormat } from '../../store';
 import { settingsApi, type UploadExtensions } from '../../api';
 import { Trans, useT } from '../../i18n';
 import { IconReset } from '../Icons';
@@ -102,6 +102,25 @@ function AttachmentsSetting() {
         </div>
       )}
     </>
+  );
+}
+
+function ImageAlignmentSetting() {
+  const alignment = useStore((s) => s.imageAlignment);
+  const setAlignment = useStore((s) => s.setImageAlignment);
+  const t = useT();
+  return (
+    <div className="setting-item">
+      <div className="setting-info">
+        <label className="setting-name" htmlFor="image-alignment">{t('settings.imageAlignment')}</label>
+        <div className="setting-desc">{t('settings.imageAlignment.desc')}</div>
+      </div>
+      <select id="image-alignment" value={alignment} onChange={(e) => setAlignment(e.target.value as ImageAlignment)}>
+        <option value="left">{t('settings.imageAlignment.left')}</option>
+        <option value="center">{t('settings.imageAlignment.center')}</option>
+        <option value="right">{t('settings.imageAlignment.right')}</option>
+      </select>
+    </div>
   );
 }
 
@@ -470,6 +489,7 @@ export default function FilesSection() {
       <h3 className="settings-heading">{t('settings.files.attachments')}</h3>
       <div className="settings-group">
         <AttachmentsSetting />
+        <ImageAlignmentSetting />
         <ImageFormatSetting />
         <UploadsSetting />
       </div>
