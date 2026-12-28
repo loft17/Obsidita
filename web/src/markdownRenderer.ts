@@ -1,5 +1,6 @@
 // Configura markdown-it con la sintaxis de Obsidian ([[enlaces]], ![[incrustaciones]],
 // ==resaltado==, #etiquetas, casillas, callouts, Mermaid) y soporte opcional de HTML sanitizado
+import { colorAtStart } from './textColor';
 import { highlightColor } from './highlightColors';
 import markdownIt from 'markdown-it';
 import { parseNote } from './frontmatter';
@@ -262,6 +263,25 @@ function createMarkdown(html: boolean, breaks = true) {
     for (const token of state.tokens) {
       if (token.map && token.nesting !== -1 && token.type !== 'inline') token.attrSet('data-line', String(token.map[0]));
     }
+  });
+
+  md.inline.ruler.before('html_inline', 'text_color', (state, silent) => {
+    const start = state.pos;
+    if (!state.src.startsWith('<span style="color: ', start)) return false;
+    const match = colorAtStart.exec(state.src.slice(start, state.posMax));
+    if (!match) return false;
+    const end = start + match[0].length;
+    if (!silent) {
+      state.push('color_open', 'span', 1).attrSet('style', 'color: ' + match[1] + ';');
+      const max = state.posMax;
+      state.posMax = end - '</span>'.length;
+      state.pos = state.posMax - match[2].length;
+      state.md.inline.tokenize(state);
+      state.posMax = max;
+      state.push('color_close', 'span', -1);
+    }
+    state.pos = end;
+    return true;
   });
 
   // Resaltado al estilo Obsidian: ==texto== → <mark>

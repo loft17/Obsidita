@@ -2376,6 +2376,21 @@ button.note-info-item {
   color: var(--text-normal);
 }
 
+.toolbar-color-icon {
+  font: bold 16px/1 serif;
+  border-bottom: 3px solid var(--interactive-accent);
+}
+
+.toolbar-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.toolbar-swatch.custom {
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+}
+
 .toolbar-heading {
   font-size: 12px;
   font-weight: 600;
@@ -2397,6 +2412,8 @@ button.note-info-item {
 }
 
 .toolbar-dropdown {
+  max-height: 50dvh;
+  overflow-y: auto;
   position: absolute;
   top: calc(100% + 4px);
   left: 0;

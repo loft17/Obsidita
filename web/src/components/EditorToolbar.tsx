@@ -27,6 +27,7 @@ import { pickImages } from '../imageUpload';
 import { pickImagesForCell } from '../liveTables';
 import { isMobile } from '../mobile';
 import { openAiBar, useAiEnabled } from '../ai';
+import { colorRange, colorSpan } from '../textColor';
 import EmojiPicker from './EmojiPicker';
 
 // Instantánea del editor sobre la que trabajan las acciones de formato
@@ -82,6 +83,36 @@ function lineBounds(v: string, s: number, e: number) {
   const last = e > s && v[e - 1] === '\n' ? e - 1 : e;
   const nl = v.indexOf('\n', last);
   return [start, nl < 0 ? v.length : nl] as const;
+}
+
+function setTextColor(ta: TA, color: string | null) {
+  const { value, selectionStart: from, selectionEnd: to } = ta;
+  const [start, end] = lineBounds(value, from, to);
+  let offset = start;
+  let anchor = start;
+  let head = start;
+  let output = '';
+  for (const line of value.slice(start, end).split('\n')) {
+    if (offset > start) output += '\n';
+    // Conserva los marcadores de títulos, citas y listas al colorear líneas enteras.
+    const prefix = line.match(/^(?:[ \t]*(?:#{1,6}|>|[-*+] \[[ xX]\]|[-*+]|\d+[.)])[ \t]+)+/)?.[0] ?? '';
+    const a = Math.max(0, from - offset, from <= offset && from !== to ? prefix.length : 0);
+    const b = Math.min(line.length, to - offset);
+    if (a >= b && from !== to) {
+      output += line;
+    } else {
+      const part = colorRange(line, a, b, color, translate('toolbar.placeholder.text'));
+      if (offset === start) anchor += part.anchor;
+      head = start + output.length + part.head;
+      output += part.value;
+    }
+    offset += line.length + 1;
+  }
+  if (output === value.slice(start, end)) {
+    ta.view.focus();
+    return;
+  }
+  replaceRange(ta, start, end, output, anchor, head);
 }
 
 // Aplica una transformación a cada línea tocada por la selección
@@ -198,6 +229,7 @@ function clearFormat(ta: TA) {
       return (
         indent +
         (m ? l.slice(m[0].length) : l)
+          .replace(colorSpan, '$2')
           .replace(HEADING, '')
           .replace(QUOTE, '')
           .replace(/<\/?u>/g, '')
@@ -413,6 +445,25 @@ export default function EditorToolbar({
   const heading = (level: number) => <span className="toolbar-heading">H{level}</span>;
   const t = useT();
   const aiEnabled = useAiEnabled();
+  const picker = useRef<HTMLInputElement>(null);
+  const palette = [
+    ['#e04444', t('toolbar.color.red')],
+    ['#db771a', t('toolbar.color.orange')],
+    ['#c19a13', t('toolbar.color.yellow')],
+    ['#26995a', t('toolbar.color.green')],
+    ['#3984e5', t('toolbar.color.blue')],
+    ['#9961df', t('toolbar.color.purple')],
+  ] as const;
+
+  // El evento nativo change confirma el color al terminar de usar el selector.
+  useEffect(() => {
+    const input = picker.current!;
+    const commit = () => {
+      if (viewRef.current) setTextColor(snapshot(viewRef.current), input.value);
+    };
+    input.addEventListener('change', commit);
+    return () => input.removeEventListener('change', commit);
+  }, [viewRef]);
 
   return (
     <div className="editor-toolbar" role="toolbar" aria-label={t('toolbar.format')}>
@@ -470,6 +521,25 @@ export default function EditorToolbar({
       >
         <IconHighlight />
       </ToolButton>
+      <ToolMenu
+        title={t('toolbar.color')}
+        icon={<span className="toolbar-color-icon">A</span>}
+        onRun={apply}
+        items={[
+          ...palette.map(([color, title]) => ({
+            title,
+            label: <span className="toolbar-swatch" style={{ backgroundColor: color }} />,
+            run: (ta: TA) => setTextColor(ta, color),
+          })),
+          {
+            title: t('toolbar.color.custom'),
+            label: <span className="toolbar-swatch custom" />,
+            run: () => picker.current?.click(),
+          },
+          { title: t('toolbar.color.reset'), label: <IconEraser />, run: (ta) => setTextColor(ta, null) },
+        ]}
+      />
+      <input ref={picker} type="color" hidden defaultValue="#3984e5" aria-label={t('toolbar.color.custom')} />
       <ToolButton title={t('toolbar.code')} onClick={() => apply(toggleCode)}>
         <IconCode />
       </ToolButton>

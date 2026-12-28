@@ -4,6 +4,7 @@
 import { syntaxTree, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { colorAtStart } from './textColor';
 import { highlightColor } from './highlightColors';
 import { tags } from '@lezer/highlight';
 import type { MarkdownConfig } from '@lezer/markdown';
@@ -438,6 +439,7 @@ function build(view: EditorView, images: Range<Decoration>[] = []): DecorationSe
     });
     return hit;
   };
+  const colorClosings = new Set<number>();
   const inlineHtmlTags: { from: number; to: number; lineNum: number }[] = [];
 
   for (const { from, to } of view.visibleRanges) {
@@ -451,6 +453,21 @@ function build(view: EditorView, images: Range<Decoration>[] = []): DecorationSe
           return;
         }
         switch (node.name) {
+          case 'HTMLTag': {
+            if (colorClosings.has(node.from)) return;
+            const source = doc.sliceString(node.from, doc.lineAt(node.from).to);
+            const match = colorAtStart.exec(source);
+            if (!match) break;
+            const end = node.from + match[0].length;
+            const close = end - '</span>'.length;
+            colorClosings.add(close);
+            add(Decoration.mark({ attributes: { style: 'color: ' + match[1] } }), node.to, close);
+            if (!isActive(node.from)) {
+              add(hide, node.from, node.to);
+              add(hide, close, end);
+            }
+            return;
+          }
           case 'Highlight': {
             const start = node.from + 2;
             const color = highlightColor(doc.sliceString(start, start + 2), node.to - start - 2);
