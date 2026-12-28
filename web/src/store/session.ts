@@ -65,7 +65,7 @@ export function restoreSession() {
   }
   const active = saved.active && paths.includes(saved.active) ? saved.active : paths[paths.length - 1];
   useStore.setState({
-    tabs: paths.map((path) => ({ path, name: fileName(path), isDirty: false })),
+    tabs: paths.map((path) => ({ path, name: fileName(path), isDirty: false, scroll: {} })),
     activeTab: active,
     editMode: state.defaultEditMode,
     rawMode: false,

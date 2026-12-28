@@ -1,3 +1,4 @@
+import { useTabScroll } from '../useTabScroll';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { parseNote } from '../frontmatter';
 import Properties from './Properties';
@@ -110,7 +111,7 @@ export default function ReadingView({ content, filePath, onContentChange }: Prop
   // Los diagramas Mermaid se dibujan con los colores del tema
   const theme = useStore((s) => s.theme);
   const contentRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const { ref: scrollRef } = useTabScroll<HTMLDivElement>(filePath ?? '', 'reading');
   const scrollFrame = useRef(0);
   const notePath = filePath ?? '';
 

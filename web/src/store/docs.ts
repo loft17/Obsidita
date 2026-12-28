@@ -10,6 +10,8 @@ interface Tab {
   path: string;
   name: string;
   isDirty: boolean;
+  // Referencia por pestaña, conservada al renombrar o cambiar isDirty.
+  scroll: Partial<Record<'reading' | 'editor' | 'raw', number>>;
 }
 
 // Al guardar, la nota había cambiado en el servidor: `mine` es lo escrito aquí y `theirs` lo del servidor
@@ -59,13 +61,13 @@ export const createDocsSlice: StateCreator<AppStore, [], [], DocsSlice> = (set) 
   addTab: (path, name) =>
     set((state) => {
       if (state.tabs.find((t) => t.path === path)) return state;
-      return { tabs: [...state.tabs, { path, name, isDirty: false }] };
+      return { tabs: [...state.tabs, { path, name, isDirty: false, scroll: {} }] };
     }),
   openFile: (path, name) =>
     set((state) => {
       // Ya abierto en alguna pestaña: solo activarla
       if (state.tabs.find((t) => t.path === path)) return { activeTab: path };
-      const tab = { path, name, isDirty: false };
+      const tab = { path, name, isDirty: false, scroll: {} };
       const idx = state.tabs.findIndex((t) => t.path === state.activeTab);
       const editMode = state.defaultEditMode;
       // Sin pestaña activa: crear una; si no, reemplazar la activa

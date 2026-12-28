@@ -1,4 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTabScroll } from '../useTabScroll';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { isUnder, noteTitle } from '../paths';
 import { filesApi, ConflictError } from '../api';
@@ -213,6 +214,8 @@ export default function Editor({ filePath, content, onContentChange }: Props) {
   const renderHtml = useStore((s) => s.renderHtml);
   const tree = useStore((s) => s.tree);
   const rawMode = useStore((s) => s.rawMode);
+  const { ref: scrollRef, restore: restoreScroll } = useTabScroll<HTMLDivElement>(filePath, 'editor');
+  const { ref: rawRef } = useTabScroll<HTMLTextAreaElement>(filePath, 'raw', rawMode);
   const aiOpen = useAiStore((s) => s.path === filePath);
   const tr = useT();
   const note = useMemo(() => parseNote(content), [content]);
@@ -289,12 +292,13 @@ export default function Editor({ filePath, content, onContentChange }: Props) {
   const insertRef = useLatest((text: string) => handleInsert(text));
   const getPath = useCallback(() => filePathRef.current, [filePathRef]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const view = new EditorView({
       parent: hostRef.current!,
       state: createState(body, (doc) => onBodyChangeRef.current(doc), getPath),
     });
     viewRef.current = view;
+    restoreScroll();
     // Viene de la vista de lectura: se sitúa en el mismo bloque, sin mover el cursor
     const topLine = takeReadingTopLine(filePath);
     if (topLine !== undefined) {
@@ -390,6 +394,7 @@ export default function Editor({ filePath, content, onContentChange }: Props) {
     <>
       {rawMode && (
         <textarea
+          ref={rawRef}
           className="editor-raw"
           aria-label={tr('name.noteText')}
           value={content}
@@ -399,7 +404,7 @@ export default function Editor({ filePath, content, onContentChange }: Props) {
         />
       )}
       {!rawMode && <EditorToolbar viewRef={viewRef} filePath={filePath} />}
-      <div className="editor-scroll" hidden={rawMode}>
+      <div ref={scrollRef} className="editor-scroll" hidden={rawMode}>
         {showInlineTitle && <InlineTitle filePath={filePath} onEnter={() => viewRef.current?.focus()} />}
         {note.valid && (
           <div className="editor-properties">
