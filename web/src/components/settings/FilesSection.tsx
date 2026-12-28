@@ -301,7 +301,7 @@ export default function FilesSection() {
     }
   };
 
-  // Enlace directo sin data/; con data=1 se autoriza primero con contraseña (y OTP si aplica)
+  // Enlace directo sin data/; con data/ se autoriza primero con contraseña (y OTP si aplica)
   const downloadUrl = settingsApi.downloadVaultUrl({ git: includeGit, trash: includeTrash });
   const canAuthorizeDownload = !downloading && downloadPassword !== '' && (!otpActive || downloadCode.trim() !== '');
 
@@ -314,18 +314,21 @@ export default function FilesSection() {
         otpActive ? downloadCode.trim() : undefined,
         includeSecrets,
       );
-      const url = settingsApi.downloadVaultUrl({
-        git: includeGit,
-        trash: includeTrash,
-        data: true,
-        token,
-      });
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = '';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      // El navegador guarda el ZIP en streaming sin incluir el permiso en la URL.
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = downloadUrl;
+      const field = document.createElement('input');
+      field.type = 'hidden';
+      field.name = 'token';
+      field.value = token;
+      form.appendChild(field);
+      document.body.appendChild(form);
+      try {
+        form.submit();
+      } finally {
+        form.remove();
+      }
       setDownloadPassword('');
       setDownloadCode('');
     } catch (err) {

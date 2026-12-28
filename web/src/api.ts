@@ -260,12 +260,10 @@ export const settingsApi = {
     post('/settings/attachments', { attachmentFolderPath }),
   authorizeVaultDownload: (password: string, code?: string, includeSecrets = false): Promise<{ token: string }> =>
     post('/settings/download-vault/authorize', { password, code, includeSecrets }),
-  downloadVaultUrl: (opts: { git?: boolean; trash?: boolean; data?: boolean; token?: string } = {}) => {
+  downloadVaultUrl: (opts: { git?: boolean; trash?: boolean } = {}) => {
     const params = new URLSearchParams();
     if (opts.git) params.set('git', '1');
     if (opts.trash) params.set('trash', '1');
-    if (opts.data) params.set('data', '1');
-    if (opts.token) params.set('token', opts.token);
     const qs = params.toString();
     return `${API_URL}/settings/download-vault${qs ? `?${qs}` : ''}`;
   },

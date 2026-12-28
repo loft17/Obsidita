@@ -1,5 +1,4 @@
-import { Router } from 'express';
-import crypto from 'crypto';
+import { Router, urlencoded } from 'express';
 import { mkdirSync, existsSync, statSync, readdirSync, readFileSync } from 'fs';
 import { readdir, lstat } from 'fs/promises';
 import { join } from 'path';
@@ -560,15 +559,7 @@ export default (dataDir, getConfig, limiter, sessions) => {
     }
   });
 
-  // Tokens efímeros (de un solo uso, 60 s) para autorizar la descarga de data/ en download-vault
-  const DOWNLOAD_TOKEN_TTL_MS = 60_000;
   const DATA_SECRET_FILES = new Set(['.secrets-key', '.secret']);
-  const downloadTokens = new Map();
-  const pruneDownloadTokens = (now = Date.now()) => {
-    for (const [k, v] of downloadTokens) {
-      if (v.expiresAt <= now) downloadTokens.delete(k);
-    }
-  };
 
   router.post('/download-vault/authorize', async (req, res) => {
     const initial = getConfig();
@@ -604,15 +595,9 @@ export default (dataDir, getConfig, limiter, sessions) => {
         return res.status(outcome.status).json({ error: outcome.error });
       }
       attempt.succeed();
-      pruneDownloadTokens();
-      if (downloadTokens.size >= 32) {
-        downloadTokens.delete(downloadTokens.keys().next().value);
-      }
-      const token = crypto.randomBytes(24).toString('hex');
-      downloadTokens.set(token, {
-        expiresAt: Date.now() + DOWNLOAD_TOKEN_TTL_MS,
-        includeSecrets: includeSecrets === true,
-      });
+      const token = sessions.authorizeDownload(req.signedCookies.token, includeSecrets);
+      if (!token) return res.status(401).json({ error: 'Sesión caducada' });
+      res.set('Cache-Control', 'no-store');
       res.json({ token });
     } catch (err) {
       res.status(500).json({ error: publicError(err, 'No se pudo autorizar la descarga') });
@@ -623,24 +608,24 @@ export default (dataDir, getConfig, limiter, sessions) => {
 
   // Descargar el vault completo como ZIP. Se envía por streaming: el navegador lo guarda
   // directamente sin cargarlo en memoria. .git y .trash se excluyen salvo ?git=1 / ?trash=1.
-  // ?data=1 añade la carpeta data/ de la app (requiere token de un solo uso de /download-vault/authorize)
-  router.get('/download-vault', async (req, res) => {
+  const downloadVault = async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if ('token' in req.query || 'data' in req.query) {
+      return res.status(400).json({ error: 'La configuración se descarga mediante POST' });
+    }
     const cfg = getConfig();
     if (!cfg) return res.status(400).json({ error: 'Not configured' });
 
     const excluded = new Set();
     if (req.query.git !== '1') excluded.add('.git');
     if (req.query.trash !== '1') excluded.add('.trash');
-    const includeData = req.query.data === '1';
+    const includeData = req.method === 'POST';
     let includeSecrets = false;
     if (includeData) {
-      pruneDownloadTokens();
-      const rawToken = typeof req.query.token === 'string' ? req.query.token : '';
-      const grant = rawToken ? downloadTokens.get(rawToken) : null;
+      const grant = sessions.consumeDownload(req.signedCookies.token, req.body?.token);
       if (!grant) {
         return res.status(403).json({ error: 'Se requiere confirmar la contraseña para incluir la configuración' });
       }
-      downloadTokens.delete(rawToken);
       includeSecrets = grant.includeSecrets;
     }
 
@@ -709,7 +694,9 @@ export default (dataDir, getConfig, limiter, sessions) => {
         res.status(500).json({ error: publicError(err, 'No se pudo descargar el vault') });
       }
     }
-  });
+  };
+  router.get('/download-vault', downloadVault);
+  router.post('/download-vault', urlencoded({ extended: false, limit: '1kb', parameterLimit: 1 }), downloadVault);
 
   return router;
 };

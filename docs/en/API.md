@@ -513,6 +513,14 @@ Paths cannot contain `..`, `.obsidian` or `.git`; formats (moment.js) may includ
 
 Streams the whole vault as a ZIP (`vault-<date>.zip`). `.git` and `.trash` are excluded by default; `?git=1` and `?trash=1` include them. Symlinks are skipped.
 
+### `POST /api/settings/download-vault/authorize`
+
+Send JSON with `password`, `code` when two-factor authentication is enabled, and optional `includeSecrets`. Returns a single-use `token` valid for 60 seconds in the same session. Logging out invalidates outstanding grants.
+
+### `POST /api/settings/download-vault`
+
+Streams the ZIP including `data/`. Send `token` in the request body as `application/x-www-form-urlencoded`. The `git` and `trash` options remain query parameters. The server rejects `token` and `data` in the URL. The preceding authorization determines whether the master keys are included.
+
 ---
 
 ## Sync — `/api/sync`

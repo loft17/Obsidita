@@ -511,6 +511,14 @@ Las rutas no pueden contener `..`, `.obsidian` ni `.git`; los formatos (moment.j
 
 Descarga el vault completo como ZIP (`vault-<fecha>.zip`) por streaming. Por defecto se excluyen `.git` y `.trash`; `?git=1` y `?trash=1` los incluyen. Se omiten los enlaces simbólicos.
 
+### `POST /api/settings/download-vault/authorize`
+
+Envía un JSON con `password`, `code` si hay segundo factor e `includeSecrets` opcional. Devuelve un `token` de un solo uso, válido durante 60 segundos en la misma sesión. Cerrar la sesión invalida los permisos pendientes.
+
+### `POST /api/settings/download-vault`
+
+Descarga el ZIP con `data/` por streaming. Envía `token` en el cuerpo como `application/x-www-form-urlencoded`. Las opciones `git` y `trash` siguen en la URL. El servidor rechaza `token` y `data` en la URL. La autorización previa determina si se incluyen las claves maestras.
+
 ---
 
 ## Sync — `/api/sync`

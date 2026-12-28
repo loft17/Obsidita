@@ -192,7 +192,7 @@ app.use('/api/auth', authRoutes(dataDir, sessions, loginLimiter));
 app.use('/api', (req, res, next) => {
   if (!getConfig()) return res.status(503).json({ error: 'Not configured' });
   if (!sessions.isValid(req.signedCookies.token)) {
-    createLogger('Auth').info(`Unauthorized access attempt to ${req.method} ${req.originalUrl}`);
+    createLogger('Auth').info(`Unauthorized access attempt to ${req.method} ${apiPath(req)}`);
     return res.status(401).json({ error: 'Unauthorized' });
   }
   next();

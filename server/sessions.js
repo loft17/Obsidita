@@ -27,6 +27,15 @@ export const createSessionStore = (dataDir) => {
   const path = join(dataDir, 'sessions.json');
   const hash = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
+  // Permisos de descarga solo en memoria. Nunca se escriben en sessions.json.
+  const downloads = new Map();
+  const removeSession = (key) => {
+    delete sessions[key];
+    for (const [token, grant] of downloads) {
+      if (grant.owner === key) downloads.delete(token);
+    }
+  };
+
   let sessions = {};
   if (existsSync(path)) {
     try {
@@ -49,7 +58,7 @@ export const createSessionStore = (dataDir) => {
   const prune = () => {
     const now = Date.now();
     for (const [key, s] of Object.entries(sessions)) {
-      if (!alive(s, now)) delete sessions[key];
+      if (!alive(s, now)) removeSession(key);
     }
   };
 
@@ -70,7 +79,7 @@ export const createSessionStore = (dataDir) => {
       const now = Date.now();
       if (!s) return false;
       if (!alive(s, now)) {
-        delete sessions[key];
+        removeSession(key);
         save();
         return false;
       }
@@ -80,11 +89,31 @@ export const createSessionStore = (dataDir) => {
       }
       return true;
     },
+    authorizeDownload(sessionToken, includeSecrets) {
+      // La sesión puede haberse cerrado mientras se verificaba la contraseña.
+      if (!this.isValid(sessionToken)) return null;
+      const now = Date.now();
+      for (const [token, grant] of downloads) {
+        if (grant.expiresAt <= now) downloads.delete(token);
+      }
+      if (downloads.size >= 32) downloads.delete(downloads.keys().next().value);
+      const token = crypto.randomBytes(24).toString('hex');
+      downloads.set(token, { owner: hash(sessionToken), expiresAt: now + 60_000, includeSecrets: includeSecrets === true });
+      return token;
+    },
+    consumeDownload(sessionToken, token) {
+      const grant = downloads.get(token);
+      if (!grant || !this.isValid(sessionToken) || grant.owner !== hash(sessionToken)) return null;
+      downloads.delete(token);
+      return grant.expiresAt > Date.now() ? { includeSecrets: grant.includeSecrets } : null;
+    },
     destroy(token) {
       if (typeof token !== 'string' || !token) return;
-      if (delete sessions[hash(token)]) save();
+      removeSession(hash(token));
+      save();
     },
     destroyAll() {
+      downloads.clear();
       sessions = {};
       save();
     },
