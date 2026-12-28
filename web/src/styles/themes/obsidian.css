@@ -11,6 +11,8 @@
   --background-tertiary: #2a2a2a;
   --background-modifier-border: #3c3c3c;
   --text-normal: #dcddde;
+  --selection-bg: #a9c7ff;
+  --selection-text: #101b32;
   --text-muted: #b3b3b3;
   --text-faint: #888888;
   --text-accent: #8b7fd8;
@@ -37,6 +39,8 @@
   --background-tertiary: #e3e3e3;
   --background-modifier-border: #dcdcdc;
   --text-normal: #222222;
+  --selection-bg: #254c9c;
+  --selection-text: #ffffff;
   --text-muted: #5c5c5c;
   --text-faint: #8a8a8a;
   --text-accent: #6a5acd;
@@ -872,19 +876,13 @@ button.note-info-item {
   color: var(--text-muted);
 }
 
-.cm-editor .cm-cursor {
-  border-left-color: var(--text-normal);
-}
-
-.cm-editor .cm-selectionBackground,
-.cm-editor.cm-focused .cm-selectionBackground {
-  background-color: rgba(var(--interactive-accent-rgb), 0.3);
-}
-
-/* Por defecto la selección va detrás del texto y el fondo opaco de los bloques de código la tapa */
-.cm-editor .cm-selectionLayer {
-  z-index: 1 !important;
-  pointer-events: none;
+/* La selección nativa también cubre los fondos de los bloques de código y los resaltados. */
+.cm-editor .cm-content::selection,
+.cm-editor .cm-content *::selection,
+.editor-raw::selection {
+  background-color: var(--selection-bg);
+  color: var(--selection-text);
+  text-shadow: none;
 }
 
 /* Sugerencias de [[enlaces]] (wikilinkComplete.ts) */

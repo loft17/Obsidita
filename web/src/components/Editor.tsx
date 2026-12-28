@@ -8,7 +8,7 @@ import Properties from './Properties';
 import EditorToolbar from './EditorToolbar';
 import InlineTitle from './InlineTitle';
 import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
-import { EditorView, drawSelection, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
+import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { indentUnit } from '@codemirror/language';
@@ -177,7 +177,6 @@ function createState(doc: string, onChange: (doc: string) => void, getPath: () =
     extensions: [
       notePath.of(getPath),
       history(),
-      drawSelection(),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ spellcheck: 'true' }),
       // Los bloques ```lang se resaltan con su lenguaje; cada paquete se descarga
